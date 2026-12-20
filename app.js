@@ -342,7 +342,7 @@ function overview(){
  </span></button>`).join('')}</section>`;
 }
 function headerInfo(){
- const k=game.k,l=game.l,levelNow=unlocked(k),start=k==='sudoku'?1:Math.max(1,levelNow-3),levelButtons=range(k==='sudoku'?10:5).map(j=>{
+ const k=game.k,l=game.l,levelNow=unlocked(k),start=Math.max(1,k==='sudoku'?Math.min(6,levelNow-3):levelNow-3),levelButtons=range(5).map(j=>{
   const n=start+j,locked=n>levelNow,selected=l===n-1;
   return b(`<span>${n}</span>${locked?`<span class="lock-mini">${svg('lock',16)}</span>`:''}`,'level:'+(n-1),
   'level-choice'+(locked?' locked':'')+(selected?' active':''),
@@ -353,7 +353,7 @@ function headerInfo(){
  <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':'ことば'}</span><h1>${catalog[k].name}</h1></div>
  <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${k==='sudoku'&&levelNow===10?'<span>全難易度 開放済み</span>':'<span>次の開放 '+clears(k)%10+' / 10</span>'+barProgress(k)}</div>
  </div></div>
- <div class="levels-panel"><span class="difficulty-caption">難易度</span><div class="level-choices${k==='sudoku'?' ten-levels':''}" aria-label="難易度を選ぶ">${levelButtons}</div></div>
+ <div class="levels-panel"><span class="difficulty-caption">難易度</span><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
  </section>`;
 }
 function actionFooter(){
