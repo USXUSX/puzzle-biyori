@@ -44,21 +44,24 @@ if(window.location.hash.startsWith('#transfer=')){
 }
 const state=repo.read();
 state.gameStats??={};state.feedback??={};state.playRecords??=[];
-if(S.prune(state,Date.now()))repo.write(state);
+const nonoMigrated=S.migrateNono(state,Puzzles.nonoMigration);
+if(S.prune(state,Date.now())||nonoMigrated)repo.write(state);
 let view='home',game=null,session=null,modal=null,restoreFocus=null,stroke=null;
 const persist=()=>repo.write(state);
 const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 const b=(label,action,cls='',attr='')=>`<button type="button" class="${cls}" data-a="${action}" ${attr}>${label}</button>`;
 const keyOf=(k,l)=>k+':'+l;
 const clears=k=>state.gameStats[k]?.clears||0;
-const levelCap=k=>k==='sudoku'?10:20;
+const levelCap=k=>k==='cross'?20:10;
 const unlocked=k=>Math.min(levelCap(k),2+Math.floor(clears(k)/10));
 const levelOf=k=>Math.min(Math.max(0,state.levels[k]??0),unlocked(k)-1);
 const available=(k,l,serial)=>Number.isInteger(l)&&serial>=0&&serial<catalog[k].count(l);
-const playableLevels=k=>range(unlocked(k)).filter(l=>available(k,l,state.slots[keyOf(k,l)]?.serial??0));
+const firstNono=l=>{const skip=new Set(state.nonoDone?.[l]||[]);return range(catalog.nono.count(l)).find(i=>!skip.has(i))??catalog.nono.count(l);};
+const peekSerial=(k,l)=>state.slots[keyOf(k,l)]?.serial??(k==='nono'?(state.nonoPending?.[l]?.[0]?.serial??firstNono(l)):0);
+const playableLevels=k=>range(unlocked(k)).filter(l=>available(k,l,peekSerial(k,l)));
 const hintLimit=l=>3+l;
 function slot(k,l){
- const s=state.slots[keyOf(k,l)]??={serial:0,data:null,moves:[],ms:0};
+ const s=state.slots[keyOf(k,l)]??=(k==='nono'&&state.nonoPending?.[l]?.length?state.nonoPending[l].shift():{serial:k==='nono'?firstNono(l):0,data:null,moves:[],ms:0});
  s.moves??=[];s.redos??=[];s.notes??=[];s.hintsUsed??=0;s.hintStage??={};s.finished??=null;
  return s;
 }
@@ -223,6 +226,7 @@ function abandon(){
 }
 function next(){
  const {k,l,s}=game;
+ if(k==='nono'){const done=((state.nonoDone??={})[l]??=[]);if(!done.includes(s.serial))done.push(s.serial);delete state.slots[keyOf(k,l)];persist();begin(k,l);return;}
  s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.finished=null;s.ms=0;s.playKey=null;
  persist();begin(k,l);
 }
@@ -328,6 +332,7 @@ const colorPalettes={
  '水差し':['#6e9eaa','#65889e','#c4a26d']
 };
 function cellPaint(p,i){
+ if(p.colors?.[i])return p.colors[i];
  const palette=colorPalettes[p.title]||['#648d9e','#b4a36a','#7da681'];
  const w=p.width||p.n,row=Math.floor(i/w);
  return palette[Math.min(palette.length-1,Math.floor(row/Math.max(1,(p.height||p.n)/palette.length)))];
@@ -342,7 +347,7 @@ function overview(){
  </span></button>`).join('')}</section>`;
 }
 function headerInfo(){
- const k=game.k,l=game.l,levelNow=unlocked(k),start=Math.max(1,k==='sudoku'?Math.min(6,levelNow-3):levelNow-3),levelButtons=range(5).map(j=>{
+ const k=game.k,l=game.l,levelNow=unlocked(k),start=Math.max(1,k!=='cross'?Math.min(6,levelNow-3):levelNow-3),levelButtons=range(5).map(j=>{
   const n=start+j,locked=n>levelNow,selected=l===n-1;
   return b(`<span>${n}</span>${locked?`<span class="lock-mini">${svg('lock',16)}</span>`:''}`,'level:'+(n-1),
   'level-choice'+(locked?' locked':'')+(selected?' active':''),
@@ -351,7 +356,7 @@ function headerInfo(){
  return `<section class="game-mast">
  <div class="mast-identity"><div class="game-heading">
  <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':'ことば'}</span><h1>${catalog[k].name}</h1></div>
- <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${k==='sudoku'&&levelNow===10?'<span>全難易度 開放済み</span>':'<span>次の開放 '+clears(k)%10+' / 10</span>'+barProgress(k)}</div>
+ <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${k!=='cross'&&levelNow===10?'<span>全難易度 開放済み</span>':'<span>次の開放 '+clears(k)%10+' / 10</span>'+barProgress(k)}</div>
  </div></div>
  <div class="levels-panel"><span class="difficulty-caption">難易度</span><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
  </section>`;
@@ -405,16 +410,19 @@ function nonoBoard(){
    const i=row*w+col,filled=review?!!p.solution[i]:a[i]===1,marked=!review&&a[i]===2;
    const color=review&&filled?`style="--picture-color:${cellPaint(p,i)}"`:'';
    return b(marked?'×':'','cell:'+i,
-    'nono-cell'+(filled?' painted':'')+(marked?' crossed':'')+(review&&filled?' picture-pixel':'')+(game.hintMark===i?' hint-focus':''),
+    'nono-cell'+((col+1)%5===0&&col+1<w?' nono-block-right':'')+((row+1)%5===0&&row+1<h?' nono-block-bottom':'')+(filled?' painted':'')+(marked?' crossed':'')+(review&&filled?' picture-pixel':'')+(game.hintMark===i?' hint-focus':''),
     `data-i="${i}" aria-label="${row+1}行${col+1}列 ${filled?'ぬり':marked?'バツ':'空欄'}" ${color} ${review?'disabled':''}`);
   }).join('');
   return label+cells;
  }).join('');
+ const rowDepth=Math.max(1,...p.rows.map(r=>r.reduce((n,x)=>n+String(x).length,0)*9+Math.max(0,r.length-1)*2+7)),colDepth=Math.max(1,...p.cols.map(r=>r.length));
+ const dense=w>12||h>12||rowDepth>48||colDepth>2||p.rows.some(r=>r.length>2);
+ const layoutVars=`--nono-left:${Math.max(48,rowDepth)}px;--nono-top:${Math.max(48,colDepth*17+6)}px;--nono-ratio:${w/h};--nono-max:${w>12||h>12?660:535}px`;
  const grid=`<div class="nono-grid" style="--nono-columns:${w+1};--nono-width:${w}" role="group" aria-label="イラストロジックの盤面">${clues}${rows}</div>`;
 
  const switcher=`<div class="ink-switch" role="group" aria-label="塗り方"><button type="button" class="ink-option ${game.ink===1?'is-active':''}" data-a="ink:1" aria-label="塗る" aria-pressed="${game.ink===1}"><span class="paint-icon"></span></button>
  <button type="button" class="ink-option ${game.ink===2?'is-active':''}" data-a="ink:2" aria-label="バツ" aria-pressed="${game.ink===2}"><span class="x-icon">×</span></button></div>`;
- return `<div class="nonogram-area ${review?'review-mode':''}"><div class="nono-board-panel"><div class="nono-scroll">${grid}</div></div>${switcher}</div>`;
+ return `<div class="nonogram-area ${review?'review-mode':''} ${dense?'dense-nono':''}" style="${layoutVars}"><div class="nono-board-panel"><div class="nono-scroll">${grid}</div></div>${switcher}</div>`;
 }
 // Fixed ten-column Japanese syllabary, read vertically, with optional extra characters.
 const gojuon=[
@@ -462,7 +470,7 @@ function resultPanel(){
  const feedback=state.feedback[k+':'+game.l+':'+s.serial];
  const rate=win?`<div class="difficulty-answer" aria-label="難易度の感想">${[['easy','簡単'],['normal','普通'],['hard','難しい']].map(([id,label])=>b(label,'rate:'+id,'rating-choice'+(feedback===id?' chosen':''),`aria-pressed="${feedback===id}"`)).join('')}</div>`:'';
  const alert=win&&game.unlockNew?`<div class="unlock-line">✦ 難易度 ${game.unlockNew} が開放されました</div>`:'';
- const pictureName=k==='nono'?`<p class="completed-picture-name">${safe(game.p.title)}</p>`:'';
+ const pictureName=k==='nono'?`<p class="completed-picture-name">${safe(game.p.displayTitle||game.p.title)}</p>`:'';
  return `<aside class="result-panel" id="result-panel" ${game.panelPos?`style="left:${game.panelPos.x}px;top:${game.panelPos.y}px;right:auto;bottom:auto;transform:none"`:''} aria-label="${win?'クリア結果':'正解の確認'}">
  <div class="result-handle" id="result-drag" aria-label="ドラッグして移動"><span class="result-grip" aria-hidden="true">⋮⋮</span><strong>${win?'クリア！':'正解はこちら'}</strong></div>
  <div class="result-body">
@@ -547,7 +555,7 @@ function action(action){
   modal={step:'data-reset-final'};render();return;
  }
  if(view==='home'&&name==='data-reset-confirm'&&modal?.step==='data-reset-final'){
-  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[]};
+  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2};
   if(!repo.write(blank)){modal=null;render();return;}
   for(const key of Object.keys(state))delete state[key];
   Object.assign(state,blank);

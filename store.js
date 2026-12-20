@@ -29,6 +29,38 @@
     state.log=state.log.filter(e=>day(e.t)>=first);return true;
   }
   function revoke(state){state.consent=false;state.days={};state.log=[];for(const slot of Object.values(state.slots))slot.ms=0;}
-  const api={KEY,fresh,day,localRepo,activity,revoke,prune,MAX_GAP};
+  // Reclassify old nonogram slots by the same immutable artwork title.
+  // Preserve other games, old clear counts, records, and a reversible archive.
+  function migrateNono(state,mapping){
+    if(state.nonoBankVersion===2)return false;
+    state.nonoBankVersion=2;
+    const oldSlots=Object.fromEntries(Object.entries(state.slots).filter(([k])=>k.startsWith('nono:'))),
+      oldFeedback=Object.fromEntries(Object.entries(state.feedback||{}).filter(([k])=>k.startsWith('nono:')));
+    if(Object.keys(oldSlots).length||Object.keys(oldFeedback).length){
+      state.nonoLegacy=JSON.parse(JSON.stringify({slots:oldSlots,feedback:oldFeedback,level:state.levels.nono}));
+      const selected=state.levels.nono,done=state.nonoDone={},pending=state.nonoPending={};
+      for(const [k,slot] of Object.entries(oldSlots)){
+        const l=Number(k.split(':')[1]),map=mapping[l]||[];
+        delete state.slots[k];
+        for(let i=0;i<Math.min(slot.serial,map.length);i++){const q=map[i];(done[q.level]??=[]).push(q.serial);}
+        const q=map[slot.serial];if(!q)continue;
+        const item={...slot,serial:q.serial};
+        // Selected game comes first if multiple old levels now share a new level.
+        (pending[q.level]??=[])[l===selected?'unshift':'push'](item);
+        if(l===selected)state.levels.nono=Math.min(q.level,1+Math.floor((state.gameStats?.nono?.clears||0)/10));
+      }
+      for(const k of Object.keys(oldFeedback))delete state.feedback[k];
+      for(const [k,value] of Object.entries(oldFeedback)){
+        const [,l,i]=k.split(':'),q=mapping[l]?.[i];
+        if(q)state.feedback['nono:'+q.level+':'+q.serial]=value;
+      }
+      for(const rec of state.playRecords||[])if(rec.kind==='nono'){
+        const q=mapping[rec.difficulty-1]?.[rec.puzzleSerial];
+        if(q){rec.originalDifficulty=rec.difficulty;rec.originalPuzzleSerial=rec.puzzleSerial;rec.difficulty=q.level+1;rec.puzzleSerial=q.serial;}
+      }
+    }
+    return true;
+  }
+  const api={KEY,fresh,day,localRepo,activity,revoke,prune,MAX_GAP,migrateNono};
   if(typeof module!=='undefined')module.exports=api;else window.PuzzleStore=api;
 })();
