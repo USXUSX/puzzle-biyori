@@ -240,6 +240,7 @@ function select(i){
   if(!options.length)return;
   if(!options.includes(game.word))game.word=options[0];
   else if(game.selected===i&&options.length>1)game.word=options.find(j=>j!==game.word);
+  if(game.p.words.length>6)game.clueDirection=game.p.words[game.word].dir;
  }
  game.selected=i;render();
 }
@@ -355,7 +356,7 @@ function headerInfo(){
  }).join('');
  return `<section class="game-mast">
  <div class="mast-identity"><div class="game-heading">
- <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':'ことば'}</span><h1>${catalog[k].name}</h1></div>
+ <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':safe(game.p?.theme||'ことば')}</span><h1>${catalog[k].name}</h1></div>
  <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${k!=='cross'&&levelNow===10?'<span>全難易度 開放済み</span>':'<span>次の開放 '+clears(k)%10+' / 10</span>'+barProgress(k)}</div>
  </div></div>
  <div class="levels-panel"><span class="difficulty-caption">難易度</span><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
