@@ -5,7 +5,7 @@ const headerHome=document.querySelector('#home'),footer=document.querySelector('
 const APP_VERSION=document.querySelector('meta[name="app-version"]')?.content||'';
 let versionRequest=null;
 async function checkForUpdate(){
- if(!APP_VERSION||view!=='home')return false;
+ if(!APP_VERSION||view!=='home'||modal?.step?.startsWith('data-reset'))return false;
  if(versionRequest)return versionRequest;
  versionRequest=(async()=>{
   try{
@@ -15,7 +15,7 @@ async function checkForUpdate(){
    finally{clearTimeout(limit);}
    if(!response.ok)return false;
    const info=await response.json();
-   if(view==='home'&&typeof info.version==='string'&&/^[a-z0-9]{8,20}$/i.test(info.version)&&info.version!==APP_VERSION){
+   if(view==='home'&&!modal?.step?.startsWith('data-reset')&&typeof info.version==='string'&&/^[a-z0-9]{8,20}$/i.test(info.version)&&info.version!==APP_VERSION){
     const url=new URL('./',location.href);url.searchParams.set('v',info.version);
     location.replace(url.href);
     return true;
@@ -359,7 +359,7 @@ function actionFooter(){
  footer.hidden=false;
  if(view!=='play'||!game){
   const date=new Date().toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',weekday:'short'});
-  footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}<span class="home-footer-balance" aria-hidden="true"></span></div>`;
+  footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}${b('データ初期化','data-reset','home-data-reset','aria-label="この端末のパズル記録を初期化する"')}</div>`;
   return;
  }
  const locked=!!game.s.finished,preparing=!game.p;
@@ -435,23 +435,22 @@ function crosswordBoard(){
   `aria-label="${Math.floor(i/p.n)+1}行${i%p.n+1}列 ${v||'空欄'}" ${review?'disabled':''}`);
  }).join('');
  const puzzle=`<div class="cross-board" style="--cross-columns:${p.n};--cross-rows:${p.rows}" role="group" aria-label="クロスワード盤面">${cells}</div>`;
- if(review)return `<div class="crossword-area cross-review"><div class="cross-upper"><div class="cross-picture">${puzzle}</div></div></div>`;
  const all=p.words.map((w,i)=>({w,i,correct:wordCorrect(w,a,p)}));
  const done=all.filter(({correct})=>correct);
  const row=({w,i,correct})=>b(`<span class="clue-label">${safe(w.label)}</span><span class="clue-text">${safe(w.clue)}</span>${correct?'<span class="solved-check" aria-label="正解">✓</span>':''}`,
   'word:'+i,'clue-row'+(i===game.word?' current':'')+(correct?' is-solved':''),
-  `aria-pressed="${i===game.word}"`);
+  `aria-pressed="${i===game.word}" ${review?'disabled':''}`);
  const group=(dir,label)=>`<section class="clue-group" aria-label="${label}"><h2>${label}</h2><div class="clue-list">${all.filter(({w})=>w.dir===dir).map(row).join('')||'<p class="clue-empty">問題なし</p>'}</div></section>`;
  const useTabs=p.words.length>6;
  const tabButtons=useTabs?`<div class="clue-tabs" role="group" aria-label="ヒントの方向">${[['よこ','ヨコ'],['たて','タテ']].map(([dir,label])=>b(label,'direction:'+dir,'clue-tab'+(game.clueDirection===dir?' active':''),`aria-pressed="${game.clueDirection===dir}"`)).join('')}</div>`:'';
  const clueGroups=(game.clueDirection==='both'||!useTabs?group('よこ','ヨコのヒント')+group('たて','タテのヒント'):group(game.clueDirection,game.clueDirection==='よこ'?'ヨコのヒント':'タテのヒント'));
  const completed=done.length?`<div class="clue-completed">${b(`正解済み ${done.length}問 ${game.showCompleted?'▲ 表示':'▼ たたむ'}`,'completed','completed-toggle',`aria-expanded="${game.showCompleted}"`)}</div>`:'';
  const alphabet=gojuon.flat().map(ch=>ch?
-  b(ch,'key:'+ch,'kana-key'+(used.has(ch)?'':' unused'),`aria-label="${ch}" ${used.has(ch)?'':'disabled'}`):
+  b(ch,'key:'+ch,'kana-key'+(used.has(ch)?'':' unused'),`aria-label="${ch}" ${review||!used.has(ch)?'disabled':''}`):
   '<span class="kana-placeholder" aria-hidden="true"></span>').join('');
  const extras=[...used].filter(ch=>!gojuonSet.has(ch)).sort((a,b)=>a.localeCompare(b,'ja'));
- const extraKeys=extras.length?`<div class="kana-extras" aria-label="その他の文字">${extras.map(ch=>b(safe(ch),'key:'+ch,'kana-key')).join('')}</div>`:'';
- const keyboard=`<section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>${b('✕ 消去','key:0','cross-erase','aria-label="文字を消す"')}</div><div class="kana-tray">${alphabet}</div>${extraKeys}</section>`;
+ const extraKeys=extras.length?`<div class="kana-extras" aria-label="その他の文字">${extras.map(ch=>b(safe(ch),'key:'+ch,'kana-key',review?'disabled':'')).join('')}</div>`:'';
+ const keyboard=`<section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>${b('✕ 消去','key:0','cross-erase',`aria-label="文字を消す" ${review?'disabled':''}`)}</div><div class="kana-tray">${alphabet}</div>${extraKeys}</section>`;
  return `<div class="crossword-area"><div class="cross-upper">
  <div class="cross-picture">${puzzle}</div><div class="cross-editor">${tabButtons}<div class="clue-groups">${clueGroups}</div>${completed}${game.hintText?`<p class="tip-message" role="status">${safe(game.hintText)}</p>`:''}</div>
  </div>${keyboard}</div>`;
@@ -483,6 +482,18 @@ function resetModal(){
  ${b('戻る','cancel','modal-cancel')}</div>
  </section></div>`;
 }
+function dataClearModal(){
+ if(view!=='home'||!modal||!['data-reset-intro','data-reset-final'].includes(modal.step))return '';
+ const final=modal.step==='data-reset-final';
+ return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet data-reset-modal" role="dialog" aria-modal="true" aria-labelledby="data-reset-title">
+ <h2 id="data-reset-title">${final?'本当に初期化しますか？':'データを初期化しますか？'}</h2>
+ <p>この端末のクリア回数、途中の問題、難易度の開放、プレイ記録をすべて消します。</p>
+ ${final?'<p class="data-reset-warning">この操作は取り消せません。</p>':''}
+ <div class="modal-options">
+ ${b(final?'すべて初期化する':'初期化を続ける',final?'data-reset-confirm':'data-reset-next','modal-option secondary-option')}
+ ${b('キャンセル','data-reset-cancel','modal-cancel')}
+ </div></section></div>`;
+}
 function draw(){
  if(view==='home')return overview();
  if(!game)return '';
@@ -507,7 +518,7 @@ function adjustClueOverflow(){
 function render(){
  document.body.classList.toggle('is-playing',view==='play');
  document.body.dataset.theme=game?.k||'home';
- root.innerHTML=view==='home'?overview():draw();
+ root.innerHTML=view==='home'?overview()+dataClearModal():draw();
  actionFooter();
  adjustClueOverflow();
  if(restoreFocus){
@@ -529,6 +540,18 @@ function randomPlay(){
 function action(action){
  const [name,arg]=action.split(':');
  if(name==='home'){navigate('home');return;}
+ if(view==='home'&&name==='data-reset'){modal={step:'data-reset-intro'};render();return;}
+ if(view==='home'&&name==='data-reset-cancel'&&modal?.step?.startsWith('data-reset')){modal=null;render();return;}
+ if(view==='home'&&name==='data-reset-next'&&modal?.step==='data-reset-intro'){
+  modal={step:'data-reset-final'};render();return;
+ }
+ if(view==='home'&&name==='data-reset-confirm'&&modal?.step==='data-reset-final'){
+  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[]};
+  if(!repo.write(blank)){modal=null;render();return;}
+  for(const key of Object.keys(state))delete state[key];
+  Object.assign(state,blank);
+  modal=null;game=null;session=null;restoreFocus=null;render();return;
+ }
  if(name==='random'&&view==='home'){randomPlay();return;}
  if(name==='open'&&catalog[arg]){begin(arg,levelOf(arg));return;}
  if(name==='cancel'||name==='reset'||name==='restart'||name==='abandon'||name==='confirm'){handleModal(name);return;}

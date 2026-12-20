@@ -1046,3 +1046,17 @@ body[data-theme="cross"] .cross-editor.auto-collapse-completed:not(.show-done) .
  body[data-theme="cross"] .clue-row{font-size:clamp(16px,2.9vw,18px)}
  body[data-theme="cross"] .clue-row .clue-label{font-size:13px}
 }
+
+/* クロスワードは完了画面でも盤面・ヒント・文字入力の配置を変えない。 */
+body[data-theme="cross"] .crossword-area .cross-upper,
+body[data-theme="cross"] .crossword-area .cross-picture,
+body[data-theme="cross"] .crossword-area .cross-board{transition:none}
+/* 感想は選択済みも白地で統一し、選択は輪郭線だけで区別する。 */
+.difficulty-answer .rating-choice,
+.difficulty-answer .rating-choice.chosen{background:#fff;box-shadow:none}
+.difficulty-answer .rating-choice.chosen{border:2px solid #397357;color:#245640;outline:1px solid #a8c9b1;outline-offset:-3px}
+/* 端末内データの初期化はホーム画面から二段階確認で実施する。 */
+.home-data-reset{justify-self:end;min-height:43px;padding:7px 9px;border:1px solid #d4d8d2;border-radius:10px;background:#f9faf7;color:#778078;font-size:clamp(11px,1.2vw,14px);font-weight:650;white-space:nowrap}
+.data-reset-modal p{margin:0 0 12px;line-height:1.6;color:#516357;font-size:16px}
+.data-reset-modal .data-reset-warning{color:#9b4836;font-weight:800}
+@media(max-width:610px){.home-data-reset{min-height:41px;padding:4px 5px;font-size:11px}}
