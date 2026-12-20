@@ -734,3 +734,30 @@ body[data-theme="sudoku"] .memo-key .nine-key{
 @media (max-width:720px){
  body[data-theme="sudoku"] .input-dock .number-pad{padding:4px;border-radius:11px}
 }
+
+/* クロスワード：ヒントの可読性を上げ、他のゲームには影響させない。 */
+body[data-theme="cross"] .clue-row{
+ font-size:19px;
+ line-height:1.4;
+ min-height:66px;
+}
+body[data-theme="cross"] .clue-label{
+ font-size:15px;
+}
+@media(max-width:850px){
+ body[data-theme="cross"] .clue-row{font-size:18px;min-height:60px}
+ body[data-theme="cross"] .clue-label{font-size:14px}
+}
+@media(max-width:610px){
+ body[data-theme="cross"] .clue-row{font-size:17px;min-height:54px}
+ body[data-theme="cross"] .clue-label{font-size:13px}
+}
+@media (orientation:portrait) and (min-width:480px) and (max-width:720px) and (min-height:620px) and (min-aspect-ratio:2/3) and (max-aspect-ratio:9/10){
+ body[data-theme="cross"] .clue-row{
+  font-size:16px;
+  line-height:1.35;
+  min-height:43px;
+  padding:5px 6px;
+ }
+ body[data-theme="cross"] .clue-label{font-size:13px;min-width:39px}
+}
