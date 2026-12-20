@@ -957,10 +957,6 @@ body[data-theme="cross"] .kana-key.unused{
  cursor:default;
 }
 body[data-theme="cross"] .kana-placeholder{display:block;min-height:0}
-body[data-theme="cross"] .kana-extras{
- display:flex;gap:5px;flex-wrap:wrap;
-}
-body[data-theme="cross"] .kana-extras .kana-key{min-width:36px;padding:0 7px}
 body[data-theme="cross"] .cross-review{display:flex;align-items:center;justify-content:center}
 body[data-theme="cross"] .cross-review .cross-upper{
  width:min(100%,600px);height:min(100%,650px);grid-template-columns:1fr;
@@ -1080,3 +1076,8 @@ body[data-theme="nono"] .dense-nono .nono-board-panel{flex:0 0 auto;width:min(10
  .dense-nono .ink-switch{width:132px}
  .dense-nono .column-clue,.dense-nono .row-clue{font-size:12px}
 }
+
+/* Fixed five-row kana keyboard: modifiers occupy existing empty positions. */
+body[data-theme="cross"] .kana-key.kana-mode:not(.unused){background:#dce9f3;border-color:#b5cede;color:#315f81}
+body[data-theme="cross"] .kana-key.kana-mode.is-active{background:#427698;border-color:#427698;color:#fff}
+body[data-theme="cross"] .kana-key.kana-mode{font-weight:800}
