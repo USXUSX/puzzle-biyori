@@ -51,7 +51,8 @@ const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const b=(label,action,cls='',attr='')=>`<button type="button" class="${cls}" data-a="${action}" ${attr}>${label}</button>`;
 const keyOf=(k,l)=>k+':'+l;
 const clears=k=>state.gameStats[k]?.clears||0;
-const unlocked=k=>Math.min(20,2+Math.floor(clears(k)/10));
+const levelCap=k=>k==='sudoku'?10:20;
+const unlocked=k=>Math.min(levelCap(k),2+Math.floor(clears(k)/10));
 const levelOf=k=>Math.min(Math.max(0,state.levels[k]??0),unlocked(k)-1);
 const available=(k,l,serial)=>Number.isInteger(l)&&serial>=0&&serial<catalog[k].count(l);
 const playableLevels=k=>range(unlocked(k)).filter(l=>available(k,l,state.slots[keyOf(k,l)]?.serial??0));
@@ -151,7 +152,7 @@ function finishCheck(){
  s.finished='solved';
  state.gameStats[k]??={clears:0};
  state.gameStats[k].clears++;
- if(clears(k)%10===0)game.unlockNew=unlocked(k);
+ if(clears(k)%10===0&&2+Math.floor(clears(k)/10)<=levelCap(k))game.unlockNew=unlocked(k);
  S.activity(state,'clear',k,Date.now(),s.ms);
  recordPlay('cleared');persist();render();return true;
 }
@@ -341,7 +342,7 @@ function overview(){
  </span></button>`).join('')}</section>`;
 }
 function headerInfo(){
- const k=game.k,l=game.l,levelNow=unlocked(k),start=Math.max(1,levelNow-3),levelButtons=range(5).map(j=>{
+ const k=game.k,l=game.l,levelNow=unlocked(k),start=k==='sudoku'?1:Math.max(1,levelNow-3),levelButtons=range(k==='sudoku'?10:5).map(j=>{
   const n=start+j,locked=n>levelNow,selected=l===n-1;
   return b(`<span>${n}</span>${locked?`<span class="lock-mini">${svg('lock',16)}</span>`:''}`,'level:'+(n-1),
   'level-choice'+(locked?' locked':'')+(selected?' active':''),
@@ -350,9 +351,9 @@ function headerInfo(){
  return `<section class="game-mast">
  <div class="mast-identity"><div class="game-heading">
  <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':'ことば'}</span><h1>${catalog[k].name}</h1></div>
- <div class="achievement"><strong>クリア ${clears(k)} 回</strong><span>次の開放 ${clears(k)%10} / 10</span>${barProgress(k)}</div>
+ <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${k==='sudoku'&&levelNow===10?'<span>全難易度 開放済み</span>':'<span>次の開放 '+clears(k)%10+' / 10</span>'+barProgress(k)}</div>
  </div></div>
- <div class="levels-panel"><span class="difficulty-caption">難易度</span><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
+ <div class="levels-panel"><span class="difficulty-caption">難易度</span><div class="level-choices${k==='sudoku'?' ten-levels':''}" aria-label="難易度を選ぶ">${levelButtons}</div></div>
  </section>`;
 }
 function actionFooter(){

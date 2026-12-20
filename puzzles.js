@@ -1289,7 +1289,7 @@ const nonoForLevel=l=>picBank.filter(p=>l===0?p.width<=5:l===1?p.width>=6&&p.wid
 const crosswordLevelIndices=[[0,2,4,6,8,10,12,14],[1,3,5,7,9,11,13,15],[16,17,18,19,20],[21,22,23,24,25],[26,27,28],[29,30,31]];
 const crossForLevel=l=>(crosswordLevelIndices[l]||[]).map(i=>crossBank[i]).filter(Boolean);
 const catalog={
- sudoku:{id:'sudoku',name:'ナンプレ',theme:'moss',subtitle:'数字をそろえる',glyph:glyph.sudoku,levels:['1','2','3','4','5','6'],get:(i,l)=>sudokuBank.get(i,l),count:l=>sudokuBank.count(l)},
+ sudoku:{id:'sudoku',name:'ナンプレ',theme:'moss',subtitle:'数字をそろえる',glyph:glyph.sudoku,levels:range(10).map(i=>String(i+1)),get:(i,l)=>sudokuBank.get(i,l),count:l=>sudokuBank.count(l)},
  nono:{id:'nono',name:'イラストロジック',theme:'clay',subtitle:'マスをぬって絵を描く',glyph:glyph.nono,levels:['1','2','3','4','5','6'],get:(i,l)=>nonoForLevel(l)[i]||null,count:l=>nonoForLevel(l).length},
  cross:{id:'cross',name:'ミニクロスワード',theme:'blue',subtitle:'ヒントから言葉を探す',glyph:glyph.cross,levels:['1','2','3','4','5','6'],get:(i,l)=>{
   const p=crossForLevel(l)[i];if(!p)return null;
