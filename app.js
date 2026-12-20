@@ -5,7 +5,7 @@ const headerHome=document.querySelector('#home'),footer=document.querySelector('
 const APP_VERSION=document.querySelector('meta[name="app-version"]')?.content||'';
 let versionRequest=null;
 async function checkForUpdate(){
- if(!APP_VERSION||view!=='home'||modal?.step?.startsWith('data-reset'))return false;
+ if(!APP_VERSION||view!=='home'||modal)return false;
  if(versionRequest)return versionRequest;
  versionRequest=(async()=>{
   try{
@@ -15,7 +15,7 @@ async function checkForUpdate(){
    finally{clearTimeout(limit);}
    if(!response.ok)return false;
    const info=await response.json();
-   if(view==='home'&&!modal?.step?.startsWith('data-reset')&&typeof info.version==='string'&&/^[a-z0-9]{8,20}$/i.test(info.version)&&info.version!==APP_VERSION){
+   if(view==='home'&&!modal&&typeof info.version==='string'&&/^[a-z0-9]{8,20}$/i.test(info.version)&&info.version!==APP_VERSION){
     const url=new URL('./',location.href);url.searchParams.set('v',info.version);
     location.replace(url.href);
     return true;
@@ -43,6 +43,8 @@ if(window.location.hash.startsWith('#transfer=')){
  window.history.replaceState(null,'',window.location.pathname+window.location.search);
 }
 const state=repo.read();
+// Existing installations retain unlocked levels; new ones start at 1.
+state.unlockBase??=(Object.keys(state.slots||{}).length||Object.keys(state.gameStats||{}).length||state.playRecords?.length)?2:1;
 state.gameStats??={};state.feedback??={};state.playRecords??=[];
 const nonoMigrated=S.migrateNono(state,Puzzles.nonoMigration);
 if(S.prune(state,Date.now())||nonoMigrated)repo.write(state);
@@ -53,7 +55,7 @@ const b=(label,action,cls='',attr='')=>`<button type="button" class="${cls}" dat
 const keyOf=(k,l)=>k+':'+l;
 const clears=k=>state.gameStats[k]?.clears||0;
 const levelCap=k=>k==='cross'?20:10;
-const unlocked=k=>Math.min(levelCap(k),2+Math.floor(clears(k)/10));
+const unlocked=k=>Math.min(levelCap(k),state.unlockBase+Math.floor(clears(k)/10));
 const levelOf=k=>Math.min(Math.max(0,state.levels[k]??0),unlocked(k)-1);
 const available=(k,l,serial)=>Number.isInteger(l)&&serial>=0&&serial<catalog[k].count(l);
 const firstNono=l=>{const skip=new Set(state.nonoDone?.[l]||[]);return range(catalog.nono.count(l)).find(i=>!skip.has(i))??catalog.nono.count(l);};
@@ -155,7 +157,7 @@ function finishCheck(){
  s.finished='solved';
  state.gameStats[k]??={clears:0};
  state.gameStats[k].clears++;
- if(clears(k)%10===0&&2+Math.floor(clears(k)/10)<=levelCap(k))game.unlockNew=unlocked(k);
+ if(clears(k)%10===0&&state.unlockBase+Math.floor(clears(k)/10)<=levelCap(k))game.unlockNew=unlocked(k);
  S.activity(state,'clear',k,Date.now(),s.ms);
  recordPlay('cleared');persist();render();return true;
 }
@@ -506,6 +508,41 @@ function resetModal(){
  ${b('戻る','cancel','modal-cancel')}</div>
  </section></div>`;
 }
+const RECORD_RECEIVER='https://puzzle-biyori-records.usxusx.chatgpt.site/api/records';
+const RECORD_DEVICE_KEY='puzzle-biyori/record-device',RECORD_CODE_KEY='puzzle-biyori/record-code';
+function updateModal(){
+ if(view!=='home'||!modal?.step?.startsWith('record-'))return '';
+ const step=modal.step;
+ const heading=step==='record-sending'?'送信中…':step==='record-code'?'登録コードを入力':step==='record-error'?'プレイ記録を送信できませんでした':'プレイ記録を送信しますか？';
+ const content=step==='record-sending'?'<p>更新までお待ちください。</p>':
+ step==='record-code'?'<p>初回のみ必要です。</p><input id="record-code" class="record-code-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="登録コード">':
+ step==='record-error'?'<p>記録は端末に残っています。再送信できます。</p>':
+ '<p>プレイ記録 '+state.playRecords.length+' 件（日時、難易度、所要時間など）を送信します。</p>';
+ const buttons=step==='record-sending'?'':step==='record-code'?b('送信','record-code-submit','modal-option primary-option')+b('戻る','record-back','modal-cancel'):
+ step==='record-error'?b('再送信','record-yes','modal-option primary-option')+b('送信せず更新','record-no','modal-option secondary-option')+b('戻る','record-close','modal-cancel'):
+ b('はい','record-yes','modal-option primary-option')+b('いいえ','record-no','modal-option secondary-option')+b('キャンセル','record-close','modal-cancel');
+ return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet data-reset-modal" role="dialog" aria-modal="true" aria-labelledby="record-title"><h2 id="record-title">${heading}</h2>${content}<div class="modal-options">${buttons}</div></section></div>`;
+}
+function reloadNow(){persist();window.location.reload();}
+async function sendPlayRecords(code){
+ if(modal?.step==='record-sending')return;
+ if(!state.playRecords.length){reloadNow();return;}
+ try{code=code||storage?.getItem(RECORD_CODE_KEY);}catch{}
+ if(!code){modal={step:'record-code'};render();root.querySelector('#record-code')?.focus();return;}
+ modal={step:'record-sending'};render();
+ try{
+  let deviceId=storage.getItem(RECORD_DEVICE_KEY);
+  if(!deviceId){deviceId=crypto.randomUUID();storage.setItem(RECORD_DEVICE_KEY,deviceId);}
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+  let response;
+  try{
+   response=await fetch(RECORD_RECEIVER,{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify({deviceId,records:state.playRecords}),signal:controller.signal});
+  }finally{clearTimeout(timeout);}
+  if(response.status===401){storage.removeItem(RECORD_CODE_KEY);throw Error('code');}
+  if(!response.ok||!(await response.json()).ok)throw Error('send');
+  storage.setItem(RECORD_CODE_KEY,code);reloadNow();
+ }catch{modal={step:'record-error'};render();}
+}
 function dataClearModal(){
  if(view!=='home'||!modal||!['data-reset-intro','data-reset-final'].includes(modal.step))return '';
  const final=modal.step==='data-reset-final';
@@ -542,7 +579,7 @@ function adjustClueOverflow(){
 function render(){
  document.body.classList.toggle('is-playing',view==='play');
  document.body.dataset.theme=game?.k||'home';
- root.innerHTML=view==='home'?overview()+dataClearModal():draw();
+ root.innerHTML=view==='home'?overview()+dataClearModal()+updateModal():draw();
  actionFooter();
  adjustClueOverflow();
  if(restoreFocus){
@@ -563,6 +600,15 @@ function randomPlay(){
 }
 function action(action){
  const [name,arg]=action.split(':');
+ if(view==='home'&&modal?.step?.startsWith('record-')){
+  if(modal.step==='record-sending')return;
+  if(name==='record-yes'){void sendPlayRecords();return;}
+  if(name==='record-code-submit'){const code=root.querySelector('#record-code')?.value.trim();if(code)void sendPlayRecords(code);return;}
+  if(name==='record-no'){reloadNow();return;}
+  if(name==='record-back'){modal={step:'record-ask'};render();return;}
+  if(name==='record-close'){modal=null;render();return;}
+  return;
+ }
  if(name==='home'){navigate('home');return;}
  if(view==='home'&&name==='data-reset'){modal={step:'data-reset-intro'};render();return;}
  if(view==='home'&&name==='data-reset-cancel'&&modal?.step?.startsWith('data-reset')){modal=null;render();return;}
@@ -570,7 +616,7 @@ function action(action){
   modal={step:'data-reset-final'};render();return;
  }
  if(view==='home'&&name==='data-reset-confirm'&&modal?.step==='data-reset-final'){
-  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2};
+  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2,unlockBase:1};
   if(!repo.write(blank)){modal=null;render();return;}
   for(const key of Object.keys(state))delete state[key];
   Object.assign(state,blank);
@@ -720,7 +766,10 @@ root.addEventListener('click',e=>{
 });
 footer.addEventListener('click',e=>{const button=e.target.closest('button[data-a]');if(button)action(button.dataset.a);});
 headerHome.addEventListener('click',()=>navigate('home'));
-document.querySelector('#reload').addEventListener('click',()=>window.location.reload());
+document.querySelector('#reload').addEventListener('click',()=>{
+ if(view!=='home'){window.location.reload();return;}
+ if(modal)return;modal={step:'record-ask'};render();
+});
 document.addEventListener('keydown',e=>{
  if(view!=='play'||game?.k!=='sudoku'||game.s.finished||e.altKey||e.metaKey||e.ctrlKey||e.target.matches('input,textarea,select'))return;
  if(/^[1-9]$/.test(e.key)){e.preventDefault();action((e.shiftKey?'note:':'key:')+e.key);}

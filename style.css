@@ -1081,3 +1081,5 @@ body[data-theme="nono"] .dense-nono .nono-board-panel{flex:0 0 auto;width:min(10
 body[data-theme="cross"] .kana-key.kana-special{font-weight:800;background:#f4e9d2;border-color:#d9c59d;color:#795c35}
 body[data-theme="cross"] .kana-key.kana-special.unused{background:#f1eee6;border-color:#e0d9ca;color:#aaa38f}
 body[data-theme="cross"] .kana-key.kana-special:not(:disabled):active{background:#e6d3a9}
+
+.record-code-input{width:100%;box-sizing:border-box;border:1px solid #b9cabb;border-radius:12px;background:#fff;padding:12px;font-size:20px;color:#264336;margin:0 0 16px}
