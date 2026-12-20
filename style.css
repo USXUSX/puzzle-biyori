@@ -994,3 +994,55 @@ body[data-theme="cross"] .cross-review .cross-upper{
  body[data-theme="cross"] .cross-keybar{min-height:25px}
  body[data-theme="cross"] .cross-erase{min-height:25px}
 }
+
+/* クロスワードのヒント：盤面を少し細くし、読みやすい余白と文字に。 */
+body[data-theme="cross"] .cross-upper{
+ grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);
+}
+body[data-theme="cross"] .clue-groups{gap:22px}
+body[data-theme="cross"] .clue-group h2{margin-bottom:7px}
+body[data-theme="cross"] .clue-row{
+ display:grid;
+ grid-template-columns:auto minmax(0,1fr) auto;
+ align-items:center;
+ font-size:clamp(17px,1.95vw,21px);
+ line-height:1.4;
+}
+body[data-theme="cross"] .clue-row .clue-label{
+ font-size:clamp(13px,1.45vw,16px);
+}
+body[data-theme="cross"] .clue-row .clue-text{min-width:0}
+body[data-theme="cross"] .clue-row.is-solved,
+body[data-theme="cross"] .clue-row.is-solved.current{
+ background:#e5e8e9;
+ border-color:#cfd6d8;
+ color:#667477;
+}
+body[data-theme="cross"] .clue-row.is-solved .clue-label{color:#788488}
+body[data-theme="cross"] .solved-check{
+ color:#c83d3b;
+ font-size:clamp(20px,2.5vw,26px);
+ font-weight:900;
+ line-height:1;
+ justify-self:end;
+ align-self:center;
+}
+body[data-theme="cross"] .clue-completed{display:none}
+body[data-theme="cross"] .cross-editor.auto-collapse-completed .clue-completed{display:grid}
+body[data-theme="cross"] .cross-editor.auto-collapse-completed:not(.show-done) .clue-row.is-solved{display:none}
+body[data-theme="cross"] .cross-editor.auto-collapse-completed:not(.show-done) .clue-group:has(.clue-list:empty){display:none}
+body[data-theme="cross"] .cross-editor.auto-collapse-completed:not(.show-done) .completed-toggle{background:#f1f1f1}
+@media(max-width:610px){
+ body[data-theme="cross"] .cross-upper{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}
+ body[data-theme="cross"] .clue-groups{gap:13px}
+ body[data-theme="cross"] .clue-group h2{margin-bottom:5px}
+ body[data-theme="cross"] .clue-row{font-size:clamp(14px,3.8vw,17px);line-height:1.35}
+ body[data-theme="cross"] .clue-row .clue-label{font-size:clamp(11px,3vw,13px)}
+ body[data-theme="cross"] .solved-check{font-size:19px}
+}
+@media(orientation:portrait) and (min-width:480px) and (max-width:720px) and (min-height:620px) and (min-aspect-ratio:2/3) and (max-aspect-ratio:9/10){
+ body[data-theme="cross"] .cross-upper{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+ body[data-theme="cross"] .clue-groups{gap:16px}
+ body[data-theme="cross"] .clue-row{font-size:clamp(16px,2.9vw,18px)}
+ body[data-theme="cross"] .clue-row .clue-label{font-size:13px}
+}

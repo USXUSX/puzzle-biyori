@@ -436,21 +436,22 @@ function crosswordBoard(){
  }).join('');
  const puzzle=`<div class="cross-board" style="--cross-columns:${p.n};--cross-rows:${p.rows}" role="group" aria-label="クロスワード盤面">${cells}</div>`;
  if(review)return `<div class="crossword-area cross-review"><div class="cross-upper"><div class="cross-picture">${puzzle}</div></div></div>`;
- const done=p.words.map((w,i)=>({w,i})).filter(({w})=>wordCorrect(w,a,p));
- const unfinished=p.words.map((w,i)=>({w,i})).filter(({w})=>!wordCorrect(w,a,p));
- const row=({w,i})=>b(`<span class="clue-label">${safe(w.label)}</span><span>${safe(w.clue)}</span>`,'word:'+i,'clue-row'+(i===game.word?' current':''),
+ const all=p.words.map((w,i)=>({w,i,correct:wordCorrect(w,a,p)}));
+ const done=all.filter(({correct})=>correct);
+ const row=({w,i,correct})=>b(`<span class="clue-label">${safe(w.label)}</span><span class="clue-text">${safe(w.clue)}</span>${correct?'<span class="solved-check" aria-label="正解">✓</span>':''}`,
+  'word:'+i,'clue-row'+(i===game.word?' current':'')+(correct?' is-solved':''),
   `aria-pressed="${i===game.word}"`);
- const group=(dir,label)=>`<section class="clue-group" aria-label="${label}"><h2>${label}</h2><div class="clue-list">${unfinished.filter(({w})=>w.dir===dir).map(row).join('')||'<p class="clue-empty">残りなし</p>'}</div></section>`;
+ const group=(dir,label)=>`<section class="clue-group" aria-label="${label}"><h2>${label}</h2><div class="clue-list">${all.filter(({w})=>w.dir===dir).map(row).join('')||'<p class="clue-empty">問題なし</p>'}</div></section>`;
  const useTabs=p.words.length>6;
  const tabButtons=useTabs?`<div class="clue-tabs" role="group" aria-label="ヒントの方向">${[['よこ','ヨコ'],['たて','タテ']].map(([dir,label])=>b(label,'direction:'+dir,'clue-tab'+(game.clueDirection===dir?' active':''),`aria-pressed="${game.clueDirection===dir}"`)).join('')}</div>`:'';
  const clueGroups=(game.clueDirection==='both'||!useTabs?group('よこ','ヨコのヒント')+group('たて','タテのヒント'):group(game.clueDirection,game.clueDirection==='よこ'?'ヨコのヒント':'タテのヒント'));
- const completed=done.length?`<div class="clue-completed">${b(`✓ 正解済み ${done.length}問 ${game.showCompleted?'▲':'▼'}`,'completed','completed-toggle',`aria-expanded="${game.showCompleted}"`)}${game.showCompleted?`<div class="clue-list">${done.map(row).join('')}</div>`:''}</div>`:'';
+ const completed=done.length?`<div class="clue-completed">${b(`正解済み ${done.length}問 ${game.showCompleted?'▲ 表示':'▼ たたむ'}`,'completed','completed-toggle',`aria-expanded="${game.showCompleted}"`)}</div>`:'';
  const alphabet=gojuon.flat().map(ch=>ch?
   b(ch,'key:'+ch,'kana-key'+(used.has(ch)?'':' unused'),`aria-label="${ch}" ${used.has(ch)?'':'disabled'}`):
   '<span class="kana-placeholder" aria-hidden="true"></span>').join('');
  const extras=[...used].filter(ch=>!gojuonSet.has(ch)).sort((a,b)=>a.localeCompare(b,'ja'));
  const extraKeys=extras.length?`<div class="kana-extras" aria-label="その他の文字">${extras.map(ch=>b(safe(ch),'key:'+ch,'kana-key')).join('')}</div>`:'';
- const keyboard=`<section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong><span>使わない文字は薄く表示</span>${b('✕ 消去','key:0','cross-erase','aria-label="文字を消す"')}</div><div class="kana-tray">${alphabet}</div>${extraKeys}</section>`;
+ const keyboard=`<section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>${b('✕ 消去','key:0','cross-erase','aria-label="文字を消す"')}</div><div class="kana-tray">${alphabet}</div>${extraKeys}</section>`;
  return `<div class="crossword-area"><div class="cross-upper">
  <div class="cross-picture">${puzzle}</div><div class="cross-editor">${tabButtons}<div class="clue-groups">${clueGroups}</div>${completed}${game.hintText?`<p class="tip-message" role="status">${safe(game.hintText)}</p>`:''}</div>
  </div>${keyboard}</div>`;
@@ -494,11 +495,21 @@ function draw(){
  const board=game.k==='sudoku'?sudokuBoard():game.k==='nono'?nonoBoard():crosswordBoard();
  return `${headerInfo()}<div class="game-stage">${board}</div>${resultPanel()}${resetModal()}`;
 }
+function adjustClueOverflow(){
+ const editor=root.querySelector('.cross-editor');
+ if(!editor||!game||game.k!=='cross'||game.s.finished)return;
+ editor.classList.remove('auto-collapse-completed','show-done');
+ const hasSolved=!!editor.querySelector('.clue-row.is-solved');
+ const overflow=hasSolved&&editor.scrollHeight>editor.clientHeight+1;
+ if(overflow)editor.classList.add('auto-collapse-completed');
+ if(overflow&&game.showCompleted)editor.classList.add('show-done');
+}
 function render(){
  document.body.classList.toggle('is-playing',view==='play');
  document.body.dataset.theme=game?.k||'home';
  root.innerHTML=view==='home'?overview():draw();
  actionFooter();
+ adjustClueOverflow();
  if(restoreFocus){
   const x=restoreFocus;restoreFocus=null;
   const el=[...root.querySelectorAll('[data-a]')].find(el=>el.dataset.a===x);
@@ -662,5 +673,6 @@ document.addEventListener('keydown',e=>{
 function suspend(){if(view==='play'&&session?.touched){pause();session={touched:false,last:null};}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
 window.addEventListener('pagehide',suspend);
+window.addEventListener('resize',adjustClueOverflow);
 render();
 void checkForUpdate();
