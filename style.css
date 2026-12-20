@@ -565,3 +565,97 @@ body[data-theme="home"] .card-art > svg{
 
 /* ナンプレの消去は迷わない大きな×記号 */
 .erase-button .erase-mark{display:block;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:32px;font-weight:750;line-height:1;color:#925637}
+
+/* 開いた折りたたみ端末相当：細いスマートフォン・通常のiPadとは分ける。 */
+@media (orientation: portrait) and (min-width: 480px) and (max-width: 720px) and (min-height: 620px) and (min-aspect-ratio: 2/3) and (max-aspect-ratio: 9/10) {
+ .app-head {
+  grid-template-columns: 44px 1fr 44px;
+  min-height: calc(56px + env(safe-area-inset-top));
+  padding: calc(5px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 5px max(12px,env(safe-area-inset-left));
+ }
+ .header-home,.header-reload {width:44px;height:44px;border-radius:12px}
+ .app-head svg {width:23px;height:23px}
+ .brand {font-size:21px}
+ .main-content,body.is-playing .main-content {padding:5px 11px 5px}
+ .game-footer {
+  height:calc(56px + env(safe-area-inset-bottom));
+  padding:4px max(11px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(11px,env(safe-area-inset-left));
+ }
+ .footer-slot,.bottom-actions .icon-btn {height:44px}
+ .bottom-actions .icon-btn svg {width:26px;height:26px}
+ .count-badge {font-size:18px}
+ body[data-theme="home"] .main-content {padding-top:12px;padding-bottom:9px}
+ body[data-theme="home"] .cards {
+  flex:1 1 auto;
+  grid-template-rows:repeat(3,minmax(0,1fr));
+  grid-auto-rows:minmax(0,1fr);
+  gap:9px;
+ }
+ body[data-theme="home"] .game-card {grid-template-rows:minmax(0,1fr) auto;border-radius:13px}
+ body[data-theme="home"] .card-content {gap:4px;padding:6px 8px 7px}
+ .card-label {font-size:clamp(13px,2.7vw,18px);line-height:1.15;overflow-wrap:anywhere}
+ .clear-score {font-size:12px}
+ .clear-score strong {font-size:17px}
+ .card-arrow {font-size:21px}
+ body[data-theme="home"] .card-art .card-preview {width:min(48%,9dvh,76px);max-width:none}
+ body[data-theme="home"] .card-art > svg {width:min(56%,10.5dvh,88px);max-width:none}
+ .random-play {min-height:44px;font-size:16px}
+ .home-footer-date {font-size:15px}
+ .game-mast {padding:3px 0 0;margin-bottom:3px}
+ .game-heading {gap:8px}
+ .game-heading h1 {margin:1px 0;font-size:clamp(22px,4vw,29px)}
+ .game-category,.game-heading .game-category {font-size:11px}
+ .achievement {min-width:0;gap:0}
+ .achievement strong {font-size:15px}
+ .achievement>span:not(.progress-line) {font-size:12px}
+ .progress-line {width:106px;height:4px;margin-top:3px}
+ .levels-panel {gap:8px;padding:4px 0 2px}
+ .difficulty-caption {font-size:13px}
+ .level-choices {gap:5px}
+ .level-choice {width:44px;height:44px;font-size:19px;border-radius:10px}
+ .game-stage {container-type:size;overflow:auto;align-items:safe center}
+ .sudoku-area,.nonogram-area {gap:7px;justify-content:safe center}
+ .sudoku-area .board-wrap {
+  width:min(100%,420px,max(220px,calc(100cqh - 158px)));
+  max-width:none;
+  padding:4px;
+ }
+ .sudoku-board {max-width:none}
+ .sudoku-area .input-dock {
+  width:min(100%,510px);
+  grid-template-columns:minmax(0,1fr) 45px minmax(0,1fr);
+  gap:6px;padding:5px 7px;
+ }
+ .number-pad {gap:4px}
+ .sudoku-area .number-key {aspect-ratio:auto;height:44px;min-height:44px;max-height:none;font-size:22px}
+ .sudoku-area .erase-button {width:44px;height:48px}
+ .erase-button .erase-mark {font-size:28px}
+ .sudoku-area .memo-key .nine-key {font-size:10px}
+ .nonogram-area .nono-board-panel,.nonogram-area.review-mode .nono-board-panel {
+  flex:0 0 auto;
+  width:min(100%,500px,max(230px,calc(100cqh - 66px)));
+  padding:5px;
+ }
+ .nono-grid {--clue-size:clamp(44px,8vw,56px)}
+ .column-clue,.row-clue {font-size:clamp(13px,2.65vw,17px);gap:3px}
+ .ink-switch {width:188px;padding:3px}
+ .ink-option {height:44px}
+ .paint-icon {width:25px;height:25px}
+ .x-icon {font-size:34px}
+ .crossword-area {
+  grid-template-columns:minmax(0, .92fr) minmax(274px,1.35fr);
+  gap:8px;
+  align-items:start;
+ }
+ .cross-picture {max-width:none;padding:5px}
+ .cross-cell {font-size:clamp(17px,3.5vw,24px)}
+ .word-no {top:3px;left:3px;font-size:9px}
+ .cross-editor {align-content:start;gap:8px;padding:5px;overscroll-behavior:contain}
+ .clue-list {gap:3px}
+ .clue-row {min-height:36px;gap:5px;padding:4px 6px;font-size:13px;line-height:1.3;border-radius:8px}
+ .clue-label {min-width:37px;font-size:11px}
+ .kana-tray {grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+ .kana-key {min-height:42px;font-size:18px;border-radius:8px;padding:0}
+ .tip-message {font-size:13px;padding:4px 6px}
+ .result-panel {max-height:calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}
