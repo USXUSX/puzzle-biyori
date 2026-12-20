@@ -4,6 +4,21 @@ const root=document.querySelector('#main'),status=document.querySelector('#statu
 const headerHome=document.querySelector('#home'),footer=document.querySelector('#game-footer');
 let storage;try{storage=localStorage}catch{}
 const repo=S.localRepo(storage,()=>status.textContent='保存できません。終了すると進行状況が消えます。');
+// Transfer saved game progress once from the previous temporary URL.
+// URL fragments never travel to the hosting server; remove immediately after import.
+if(window.location.hash.startsWith('#transfer=')){
+ try{
+  const raw=decodeURIComponent(window.location.hash.slice('#transfer='.length));
+  if(raw.length>350000)throw new Error('large transfer');
+  const data=JSON.parse(raw);
+  if(data?.v!==1||!data.slots||typeof data.slots!=='object'||!data.levels||typeof data.levels!=='object')throw new Error('invalid data');
+  const old=storage?.getItem(S.KEY);
+  if(!old||window.confirm('以前のURLからプレイデータを引き継ぎますか？ 現在の記録は上書きされます。')){
+   storage?.setItem(S.KEY,JSON.stringify(data));
+  }
+ }catch(e){window.alert('データを引き継げませんでした。必要なら旧URLからもう一度お試しください。');}
+ window.history.replaceState(null,'',window.location.pathname+window.location.search);
+}
 const state=repo.read();
 state.gameStats??={};state.feedback??={};state.playRecords??=[];
 if(S.prune(state,Date.now()))repo.write(state);
