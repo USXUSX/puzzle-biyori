@@ -1077,7 +1077,7 @@ body[data-theme="nono"] .dense-nono .nono-board-panel{flex:0 0 auto;width:min(10
  .dense-nono .column-clue,.dense-nono .row-clue{font-size:12px}
 }
 
-/* Fixed five-row kana keyboard: modifiers occupy existing empty positions. */
-body[data-theme="cross"] .kana-key.kana-mode:not(.unused){background:#dce9f3;border-color:#b5cede;color:#315f81}
-body[data-theme="cross"] .kana-key.kana-mode.is-active{background:#427698;border-color:#427698;color:#fff}
-body[data-theme="cross"] .kana-key.kana-mode{font-weight:800}
+/* Fixed five-row kana keyboard: special operations are softly emphasized. */
+body[data-theme="cross"] .kana-key.kana-special{font-weight:800;background:#f4e9d2;border-color:#d9c59d;color:#795c35}
+body[data-theme="cross"] .kana-key.kana-special.unused{background:#f1eee6;border-color:#e0d9ca;color:#aaa38f}
+body[data-theme="cross"] .kana-key.kana-special:not(:disabled):active{background:#e6d3a9}

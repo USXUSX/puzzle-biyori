@@ -203,12 +203,12 @@ function undo(){
   if(!next.data)next.data=[...values()];
   next.data[i]=old;m={before:next,after:prev};
  }
- s.redos.push(m);applySnapshot(m.before);
+ s.redos.push(m);applySnapshot(m.before);game.kanaTarget=null;
  game.hintText='';activity(false);persist();render();
 }
 function redo(){
  const s=game.s;if(s.finished||!s.redos.length)return;
- const m=s.redos.pop();s.moves.push(m);applySnapshot(m.after);
+ const m=s.redos.pop();s.moves.push(m);applySnapshot(m.after);game.kanaTarget=null;
  activity(false);if(finishCheck())return;persist();render();
 }
 function changed(){
@@ -217,7 +217,7 @@ function changed(){
 }
 function restart(){
  const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.finished=null;s.ms=0;s.playKey=null;
- game.hintText='';game.hintMark=-1;game.highlightDigit=0;game.kanaMode=null;
+ game.hintText='';game.hintMark=-1;game.highlightDigit=0;game.kanaTarget=null;
  game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:0;
  session={touched:false,last:null};persist();render();
 }
@@ -236,6 +236,7 @@ function select(i){
   const n=game.p.givens[i];
   game.highlightDigit=n&&(game.highlightDigit!==n||game.selected!==i)?n:0;
  }else if(game.k==='cross'){
+  game.kanaTarget=null;
   const options=game.p.words.flatMap((w,j)=>w.cells.includes(i)?[j]:[]);
   if(!options.length)return;
   if(!options.includes(game.word))game.word=options[0];
@@ -430,15 +431,16 @@ const gojuon=[
  ['あ','か','さ','た','な','は','ま','や','ら','わ'],
  ['い','き','し','ち','に','ひ','み','ー','り','を'],
  ['う','く','す','つ','ぬ','ふ','む','ゆ','る','ん'],
- ['え','け','せ','て','ね','へ','め','@handaku','れ','@daku'],
+ ['え','け','せ','て','ね','へ','め',null,'れ','@voice'],
  ['お','こ','そ','と','の','ほ','も','よ','ろ','@small']
 ];
-const kanaVariants={
- daku:Object.fromEntries([...('かきくけこさしすせそたちつてとはひふへほう')].map((c,i)=>[c,[...('がぎぐげござじずぜぞだぢづでどばびぶべぼゔ')][i]])),
- handaku:Object.fromEntries([...('はひふへほ')].map((c,i)=>[c,[...('ぱぴぷぺぽ')][i]])),
- small:Object.fromEntries([...('あいうえおつやゆよわかけ')].map((c,i)=>[c,[...('ぁぃぅぇぉっゃゅょゎゕゖ')][i]]))
+const kanaCycles={
+ voice:['かが','きぎ','くぐ','けげ','こご','さざ','しじ','すず','せぜ','そぞ','ただ','ちぢ','つづ','てで','とど','はばぱ','ひびぴ','ふぶぷ','へべぺ','ほぼぽ','うゔ'],
+ small:['あぁ','いぃ','うぅ','えぇ','おぉ','つっ','やゃ','ゆゅ','よょ','わゎ','かゕ','けゖ']
 };
-const kanaModeInfo={daku:['゛','濁点'],handaku:['゜','半濁点'],small:['小','小文字']};
+function kanaBase(ch){for(const groups of Object.values(kanaCycles))for(const g of groups)if(g.includes(ch))return g[0];return ch;}
+function kanaNext(type,ch){if(!ch||typeof ch!=='string')return null;const g=kanaCycles[type]?.find(v=>v.includes(ch));return g?g[(g.indexOf(ch)+1)%g.length]:null;}
+const kanaTransformInfo={voice:['゛゜','濁点・半濁点'],small:['小','小文字']};
 function wordCorrect(w,a,p){return w.cells.every(i=>a[i]===p.solution[i]);}
 function crosswordBoard(){
  const p=game.p,s=game.s,a=values(),review=!!s.finished,used=new Set(p.solution.filter(Boolean));
@@ -461,15 +463,16 @@ function crosswordBoard(){
  const tabButtons=useTabs?`<div class="clue-tabs" role="group" aria-label="ヒントの方向">${[['よこ','ヨコ'],['たて','タテ']].map(([dir,label])=>b(label,'direction:'+dir,'clue-tab'+(game.clueDirection===dir?' active':''),`aria-pressed="${game.clueDirection===dir}"`)).join('')}</div>`:'';
  const clueGroups=(game.clueDirection==='both'||!useTabs?group('よこ','ヨコのヒント')+group('たて','タテのヒント'):group(game.clueDirection,game.clueDirection==='よこ'?'ヨコのヒント':'タテのヒント'));
  const completed=done.length?`<div class="clue-completed">${b(`正解済み ${done.length}問 ${game.showCompleted?'▲ 表示':'▼ たたむ'}`,'completed','completed-toggle',`aria-expanded="${game.showCompleted}"`)}</div>`:'';
- const mode=game.kanaMode||'',variant=kanaVariants[mode]||{};
- const alphabet=gojuon.flat().map(base=>{
-  if(base.startsWith('@')){
-   const v=base.slice(1),[label,name]=kanaModeInfo[v],active=mode===v;
-   const enabled=Object.values(kanaVariants[v]).some(ch=>used.has(ch));
-   return b(label,'kana-mode:'+v,'kana-key kana-mode'+(active?' is-active':'')+(!enabled?' unused':''),`aria-label="${name}" aria-pressed="${active}" ${review||!enabled?'disabled':''}`);
+ const target=game.kanaTarget??game.selected,current=a[target];
+ const enabledBases=new Set([...used].map(kanaBase));
+ const alphabet=gojuon.flat().map(ch=>{
+  if(!ch)return '<span class="kana-placeholder" aria-hidden="true"></span>';
+  if(ch.startsWith('@')){
+   const type=ch.slice(1),[label,name]=kanaTransformInfo[type],enabled=!!kanaNext(type,current);
+   return b(label,'kana-transform:'+type,'kana-key kana-special'+(!enabled?' unused':''),`aria-label="${name}" ${review||!enabled?'disabled':''}`);
   }
-  const ch=variant[base]||base,enabled=used.has(ch);
-  return b(safe(ch),'key:'+ch,'kana-key'+(enabled?'':' unused'),`aria-label="${ch}" ${review||!enabled?'disabled':''}`);
+  const enabled=enabledBases.has(ch);
+  return b(safe(ch),'key:'+ch,'kana-key'+(ch==='ー'?' kana-special':'')+(enabled?'':' unused'),`aria-label="${ch}" ${review||!enabled?'disabled':''}`);
  }).join('');
  const keyboard=`<section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>${b('✕ 消去','key:0','cross-erase',`aria-label="文字を消す" ${review?'disabled':''}`)}</div><div class="kana-tray">${alphabet}</div></section>`;
  return `<div class="crossword-area"><div class="cross-upper">
@@ -589,17 +592,17 @@ function action(action){
  if(!game.p||game.s.finished)return;
  if(name==='undo'){undo();return;}
  if(name==='redo'){redo();return;}
- if(name==='hint'){hint();return;}
+ if(name==='hint'){game.kanaTarget=null;hint();return;}
  if(name==='ink'){game.ink=Number(arg);render();return;}
  if(name==='completed'&&game.k==='cross'){game.showCompleted=!game.showCompleted;render();return;}
  if(name==='direction'&&game.k==='cross'&&['よこ','たて'].includes(arg)){
-  game.clueDirection=arg;
+  game.kanaTarget=null;game.clueDirection=arg;
   const j=game.p.words.findIndex(w=>w.dir===arg&&!wordCorrect(w,values(),game.p));
   if(j>=0){game.word=j;game.selected=game.p.words[j].cells.find(i=>!values()[i])??game.p.words[j].cells[0];}
   render();return;
  }
  if(name==='word'){
-  game.word=Number(arg);game.selected=game.p.words[game.word].cells.find(i=>!values()[i])??game.p.words[game.word].cells[0];
+  game.kanaTarget=null;game.word=Number(arg);game.selected=game.p.words[game.word].cells.find(i=>!values()[i])??game.p.words[game.word].cells[0];
   if(game.k==='cross'&&game.p.words.length>6)game.clueDirection=game.p.words[game.word].dir;
   game.hintText='';render();return;
  }
@@ -608,17 +611,19 @@ function action(action){
   if(game.k==='nono'){updateCell(i,values()[i]===game.ink?0:game.ink);return;}
   select(i);return;
  }
- if(name==='kana-mode'&&game.k==='cross'&&kanaVariants[arg]){
-  game.kanaMode=game.kanaMode===arg?null:arg;render();return;
+ if(name==='kana-transform'&&game.k==='cross'&&kanaCycles[arg]){
+  const i=game.kanaTarget??game.selected,next=kanaNext(arg,values()[i]);
+  if(next!=null){game.kanaTarget=i;updateCell(i,next);}
+  return;
  }
  if(name==='key'){
   if(game.k==='nono')return;
-  const hadMode=game.k==='cross'&&game.kanaMode;
-  if(hadMode)game.kanaMode=null;
   const value=game.k==='sudoku'?Number(arg):arg==='0'?0:arg;
-  if(hadMode&&values()[game.selected]===value){render();return;}
-  updateCell(game.selected,value);
-  return;
+  if(game.k==='cross'){
+   game.kanaTarget=value?game.selected:null;
+   if(values()[game.selected]===value){render();return;}
+  }
+  updateCell(game.selected,value);return;
  }
  if(name==='note'){updateCell(game.selected,Number(arg),{note:true});}
 }
