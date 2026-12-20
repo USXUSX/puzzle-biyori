@@ -659,3 +659,78 @@ body[data-theme="home"] .card-art > svg{
  .tip-message {font-size:13px;padding:4px 6px}
  .result-panel {max-height:calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 }
+
+/* Sudoku: calmer framing and clearer, larger pencil marks. */
+body[data-theme="sudoku"] .sq.same{
+ background:#add8bc;
+ color:#1f4835;
+}
+body[data-theme="sudoku"] .input-dock{
+ background:transparent;
+ border:0;
+ box-shadow:none;
+ padding:0;
+}
+body[data-theme="sudoku"] .input-dock .number-pad{
+ padding:8px;
+ border:1px solid #d5e1d9;
+ border-radius:15px;
+ background:#f0f4f5;
+ box-shadow:0 3px 9px #2443320b;
+}
+body[data-theme="sudoku"] .input-dock .number-pad[aria-label="メモ入力"]{
+ background:#edf2f8;
+ border-color:#d6e1eb;
+}
+body[data-theme="sudoku"] .input-dock .number-pad[aria-label="数字入力"]{
+ background:#eaf2e8;
+ border-color:#cfdfd0;
+}
+body[data-theme="sudoku"] .memo-number{
+ font-size:clamp(11px,1.65vw,16px);
+}
+body[data-theme="sudoku"] .memo-key .nine-key{
+ font-size:clamp(11px,1.3vw,15px);
+}
+@media (orientation:portrait) and (min-width:721px) and (max-width:1024px){
+ body[data-theme="sudoku"] .sudoku-area{
+  gap:12px;
+  justify-content:center;
+ }
+ body[data-theme="sudoku"] .sudoku-area .board-wrap{
+  width:min(100%,min(45dvh,470px));
+  max-width:none;
+  flex:0 0 auto;
+  padding:6px;
+ }
+ body[data-theme="sudoku"] .input-dock{
+  width:min(100%,555px);
+  max-width:555px;
+  grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);
+  gap:13px;
+  align-items:center;
+ }
+ body[data-theme="sudoku"] .input-dock .number-pad{
+  gap:5px;
+  padding:8px;
+ }
+ body[data-theme="sudoku"] .number-key{
+  aspect-ratio:auto;
+  height:53px;
+  min-height:0;
+  max-height:none;
+ }
+ body[data-theme="sudoku"] .erase-button{
+  width:54px;
+  height:60px;
+ }
+ body[data-theme="sudoku"] .memo-number{
+  font-size:clamp(12px,1.75vw,16px);
+ }
+ body[data-theme="sudoku"] .memo-key .nine-key{
+  font-size:clamp(13px,1.6vw,15px);
+ }
+}
+@media (max-width:720px){
+ body[data-theme="sudoku"] .input-dock .number-pad{padding:4px;border-radius:11px}
+}
