@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4f0e7">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="パズル日和">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>パズル日和</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="sudoku-bank.js"></script><script defer src="puzzles.js"></script><script defer src="store.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header class="site-header">
+ <div class="app-head">
+  <button id="home" class="header-home" type="button" aria-label="メニューに戻る" title="メニューに戻る">
+   <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>
+   </svg>
+  </button>
+  <div class="brand">パズル日和<span class="brand-point">。</span></div>
+  <button id="reload" class="header-reload" type="button" aria-label="再読み込み" title="再読み込み">
+   <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20 11a8 8 0 1 0-2.4 6"/><path d="M20 4v7h-7"/>
+   </svg>
+  </button>
+ </div>
+</header>
+<main id="main" class="main-content"></main>
+<nav id="game-footer" class="game-footer" aria-label="ゲームの操作" hidden></nav>
+<div id="status" class="save-alert" role="status"></div>
+<noscript>このアプリを遊ぶにはJavaScriptが必要です。</noscript>
+</body></html>

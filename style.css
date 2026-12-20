@@ -1,0 +1,567 @@
+:root {
+ --paper:#f4f0e7;--white:#fffefb;--ink:#243b31;--ink-soft:#506458;--line:#d8d9cd;
+ --green:#386c56;--green-soft:#e4eee6;--gold:#b69556;--red:#bf3434;
+ font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;
+ font-size:18px;line-height:1.4;color:var(--ink);background:var(--paper);
+}
+*{box-sizing:border-box}
+html{min-height:100%;scroll-behavior:smooth}
+body{margin:0;min-height:100%;background:radial-gradient(circle at 22% 5%,#fffdf7 0,#f4f0e7 55%,#f0ede3 100%)}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.48}
+button:focus-visible{outline:3px solid #bf8d3e;outline-offset:2px;z-index:2}
+button:hover:not(:disabled){filter:brightness(.975)}
+[hidden]{display:none!important}
+.site-header{position:sticky;top:0;z-index:50;background:#fffdf9ed;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid #d9d9cd;box-shadow:0 3px 12px #203c3008}
+.app-head{max-width:1150px;margin:0 auto;padding:9px 27px;padding-top:calc(9px + env(safe-area-inset-top));display:grid;grid-template-columns:58px 1fr 58px;align-items:center;min-height:70px}
+.header-home,.header-reload{width:54px;height:54px;display:grid;place-items:center;border-radius:15px;background:#e9f0e8;border:1px solid #d1ddd1;color:#2f6451}
+.header-reload{justify-self:end}
+.brand{text-align:center;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:25px;letter-spacing:.13em;font-weight:780;white-space:nowrap}
+.brand-point{color:#9d976a}
+.main-content{max-width:1080px;margin:0 auto;padding:0 28px 120px}
+body.is-playing .main-content{padding-bottom:calc(125px + env(safe-area-inset-bottom))}
+.welcome{padding:52px 0 31px}
+.welcome-kicker{font-size:13px;letter-spacing:.19em;font-weight:800;color:#728574}
+.welcome h1{margin:13px 0;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:clamp(30px,4.3vw,46px);letter-spacing:.015em;line-height:1.3}
+.welcome p{margin:0;color:var(--ink-soft);font-size:18px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.game-card{display:flex;flex-direction:column;overflow:hidden;text-align:left;border:1px solid #d6d8cd;background:#fffdfa;border-radius:24px;box-shadow:0 14px 30px #29422a12,0 3px 5px #23443107;padding:0;transition:transform .15s,border-color .15s;min-width:0}
+.game-card:hover{transform:translateY(-2px);border-color:#a6bbad}
+.card-art{height:176px;display:grid;place-items:center;background:linear-gradient(135deg,#e7f0e1,#e2e8d6);color:#42765f;border-bottom:1px solid #e0e4d9}
+.game-card.clay .card-art{background:linear-gradient(135deg,#f5e7d9,#e9d8c1);color:#a46f4d}
+.game-card.blue .card-art{background:linear-gradient(135deg,#e4edf3,#d6e1e9);color:#547b93}
+.card-art svg{width:112px;height:112px}
+.card-content{padding:22px 22px 18px;display:flex;flex:1;flex-direction:column;gap:9px}
+.card-label{font-size:26px;font-weight:800;letter-spacing:.015em}
+.card-description{color:var(--ink-soft);font-size:16px}
+.clear-score{margin-top:13px;color:#566b60;font-size:15px}
+.clear-score strong{font-size:23px;color:#2d5645;margin:0 3px}
+.card-go{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding:16px 0 4px;color:#32684f;border-top:1px solid #e7e7dd;font-size:17px;font-weight:750}
+.card-go span{font-size:27px}
+.game-mast{padding:25px 0 0;margin-bottom:21px}
+.game-heading{display:flex;align-items:center;justify-content:space-between;gap:25px}
+.game-category{font-size:12px;color:#738477;font-weight:800;letter-spacing:.18em}
+.game-heading h1{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;margin:4px 0;font-size:clamp(32px,4vw,46px);line-height:1.2;font-weight:800}
+.achievement{display:flex;align-items:flex-end;flex-direction:column;gap:4px;min-width:150px}
+.achievement strong{font-size:18px;white-space:nowrap}
+.achievement>span:not(.progress-line){font-size:15px;color:#536b5a;white-space:nowrap}
+.progress-line{width:148px;height:7px;border-radius:20px;background:#dbe1d4;overflow:hidden;margin-top:6px}
+.progress-line>span{height:100%;display:block;background:#78a889;border-radius:20px}
+.levels-panel{display:flex;align-items:center;justify-content:center;gap:20px;padding:17px 0 8px}
+.difficulty-caption{font-size:16px;font-weight:780;color:#566c5c}
+.level-choices{display:flex;justify-content:center;gap:10px}
+.level-choice{position:relative;display:grid;place-items:center;width:53px;height:53px;border-radius:15px;border:1px solid #d3d9cd;background:#fffdf8;color:#426452;font-size:23px;font-weight:800;box-shadow:0 2px 5px #2d4d2910}
+.level-choice.active{background:#346c55;color:white;border-color:#346c55;box-shadow:0 3px 9px #2d604d30}
+.level-choice.locked{background:#ebece6;color:#9ca9a0;border-style:dashed}
+.lock-mini{position:absolute;top:2px;right:1px;transform:scale(.65);opacity:.7}
+.game-stage{min-height:100px}
+.board-wrap,.nono-board-panel,.cross-picture,.cross-editor{background:#fffefb;border:1px solid #dedfd2;border-radius:21px;box-shadow:0 9px 23px #2844320d}
+.board-wrap{margin-inline:auto;padding:16px;display:flex;justify-content:center;width:min(100%,635px)}
+.sudoku-board{display:grid;width:min(100%,600px);grid-template-columns:repeat(9,minmax(0,1fr));border:3px solid #365146;background:#3d5d4d;gap:1px;border-radius:7px;overflow:hidden}
+.sq{position:relative;display:grid;place-items:center;padding:0;min-width:0;border:0;border-radius:0;aspect-ratio:1;line-height:1.0;background:#fffefb;font-weight:800;font-size:clamp(20px,3vw,30px)}
+.sq.fixed{background:#f0f2eb;color:#344c40}
+.sq.player{color:#336b58}
+.sq.strong-right{border-right:3px solid #375247}
+.sq.strong-bottom{border-bottom:3px solid #375247}
+.sq.picked{background:#d8e9d9;box-shadow:inset 0 0 0 3px #407c60;z-index:1}
+.sq.same{background:#e2ebbf}
+.sq.conflict,.sq.answer-red{color:var(--red)!important}
+.sq.answer-red .big-number{color:var(--red)!important}
+.mini9,.nine-key{width:100%;height:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));place-items:center}
+.memo-number{font-size:clamp(10px,1.6vw,15px);color:#3e6580;font-weight:800;min-width:0;line-height:1}
+.memo-number.conflict-note{color:#c32424}
+.sudoku-area{display:grid;gap:16px;justify-items:center}
+.input-dock{display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr);align-items:center;gap:15px;width:min(100%,620px);background:#fffdf9;border:1px solid #dfe1d7;border-radius:19px;padding:14px;box-shadow:0 6px 16px #34543b0a}
+.number-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;min-width:0}
+.number-key{height:auto;aspect-ratio:1.18;min-width:0;min-height:46px;display:grid;place-items:center;border:1px solid #d5e1d8;border-radius:12px;background:#e9f2e6;font-size:25px;color:#2b6349;font-weight:800}
+.memo-key{background:#eef2f7;border-color:#d8e1e9;color:#35667f;padding:4px}
+.memo-key .nine-key{font-size:clamp(7px,1.2vw,11px);line-height:1}
+.memo-key .nine-key span{min-width:0}
+.eraser-wrap{display:grid;place-items:center}
+.erase-button{width:61px;height:68px;display:grid;place-items:center;border:1px solid #e5d7c9;border-radius:15px;background:#f5ece0;color:#9a6644}
+.nonogram-area{display:flex;flex-direction:column;gap:19px;align-items:center}
+.nono-board-panel{padding:20px;max-width:100%}
+.nono-scroll{max-width:100%;display:flex;justify-content:center;overflow:visible}
+.nono-grid{display:grid;grid-template-columns:minmax(64px,96px) repeat(var(--nono-width),minmax(0,1fr));width:min(100%,620px);min-width:min(100%,340px);gap:1px;background:#b8c6b8;border:2px solid #466b56;touch-action:none;user-select:none;-webkit-user-select:none}
+.nono-corner{background:#eef0e8}
+.column-clue,.row-clue{display:flex;align-items:center;justify-content:center;color:#29473c;background:#e6ece1;font-size:clamp(14px,2.0vw,19px);font-weight:800;line-height:1.05}
+.column-clue{flex-direction:column;gap:3px;min-height:61px}
+.row-clue{padding:2px 5px;white-space:nowrap}
+.nono-cell{display:grid;place-items:center;padding:0;min-width:0;aspect-ratio:1;border:0;background:#fffdf9;font-size:clamp(17px,2.6vw,26px);color:#8b9489;touch-action:none;user-select:none;-webkit-user-select:none}
+.nono-cell.painted{background:#416f59}
+.nono-cell.crossed{background:#fff8ee}
+.nono-cell.hint-focus{box-shadow:inset 0 0 0 4px #c89041}
+.nono-cell.picture-pixel{background:var(--picture-color)}
+.picture-caption{text-align:center;font-size:23px;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:800;margin:16px 0 4px}
+.ink-switch{display:grid;grid-template-columns:1fr 1fr;width:220px;padding:5px;gap:5px;background:#dbe4dc;border:1px solid #cbd5cd;border-radius:16px}
+.ink-option{height:58px;border:0;border-radius:12px;display:grid;place-items:center;background:transparent;color:#517361}
+.ink-option.is-active{background:#fffefb;color:#2e674f;box-shadow:0 3px 10px #365e4920}
+.paint-icon{width:29px;height:29px;border-radius:5px;background:currentColor}
+.x-icon{font-size:42px;line-height:1;font-weight:500}
+.crossword-area{display:grid;grid-template-columns:minmax(250px,390px) minmax(320px,1fr);align-items:start;gap:23px}
+.cross-picture{padding:18px;display:flex;justify-content:center}
+.cross-board{display:grid;grid-template-columns:repeat(var(--cross-columns),minmax(0,1fr));width:100%;max-width:366px;border:3px solid #3b5c51;gap:1px;background:#476456}
+.cross-cell{font-size:clamp(22px,2.5vw,29px);aspect-ratio:1}
+.cross-cell.in-word{background:#ecf4e8}
+.cross-block{background:#60766c;aspect-ratio:1}
+.word-no{position:absolute;left:4px;top:4px;font-size:10px;font-weight:800}
+.cross-editor{padding:18px;display:grid;gap:17px}
+.clue-list{display:grid;gap:8px}
+.clue-row{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #e0e4da;border-radius:13px;padding:12px 14px;background:#fbfcf6;min-height:62px;font-size:16px;line-height:1.4}
+.clue-row.current{border-color:#6b9d7b;background:#e9f3e8}
+.clue-label{font-size:12px;color:#4c715e;min-width:53px;font-weight:850}
+.kana-tray{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.kana-key{min-width:0;min-height:49px;border:1px solid #d6dfda;border-radius:12px;background:#f3f7f4;font-size:21px;font-weight:750}
+.erase-kana{background:#f6e9e0;color:#a25c4a}
+.tip-message{font-size:16px;color:#365b4b;margin:0;padding:8px 11px;background:#f3f0df;border-radius:9px}
+.game-footer{position:fixed;bottom:calc(13px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:40;width:min(450px,calc(100vw - 30px));background:#fffdf8f5;border:1px solid #d5dbd1;border-radius:23px;box-shadow:0 11px 35px #1e433324;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:9px}
+.bottom-actions{display:flex;justify-content:space-evenly;align-items:center;gap:7px}
+.icon-btn{height:58px;min-width:64px;display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid transparent;border-radius:15px;background:transparent;color:#2c634d}
+.icon-btn:hover:not(:disabled){background:#e8f0e9}
+.icon-btn svg{width:29px;height:29px}
+.count-badge{font-size:22px;font-weight:850;color:#4b6e5f}
+.result-panel{position:fixed;right:22px;top:178px;z-index:60;background:#fffefaf7;backdrop-filter:blur(9px);border:1px solid #cfdccf;border-radius:20px;box-shadow:0 18px 40px #204a3638;width:min(370px,calc(100vw - 30px));overflow:hidden}
+.result-handle{display:flex;align-items:center;gap:9px;background:#e7efe6;padding:12px 14px;min-height:56px;cursor:grab;touch-action:none}
+.result-handle strong{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:23px;font-weight:800;flex:1}
+.result-grip{font-size:23px;letter-spacing:-4px;color:#85a28f}
+.collapse-result{border:1px solid #cbd8ca;background:#fffdfa;border-radius:9px;width:36px;height:36px;font-size:25px;line-height:1}
+.result-body{padding:15px;display:grid;gap:13px}
+.unlock-line{text-align:center;font-size:17px;font-weight:820;color:#9a783e}
+.difficulty-answer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.rating-choice{border:1px solid #d1dacf;background:#f7f8f2;border-radius:11px;min-height:54px;padding:5px 0;font-size:16px;font-weight:720}
+.rating-choice.chosen{background:#d9e7d7;border-color:#3a7959;color:#27553e}
+.next-btn{border:0;border-radius:13px;background:#386d55;color:white;min-height:56px;font-size:19px;font-weight:750}
+.result-panel.minimized{width:min(250px,calc(100vw - 24px))}
+.modal-backdrop{position:fixed;inset:0;z-index:80;background:#253a30a6;display:grid;place-items:center;padding:24px}
+.modal-sheet{width:min(420px,100%);background:#fffef9;border-radius:23px;padding:26px;box-shadow:0 20px 50px #0004}
+.modal-sheet h2{font-size:24px;font-weight:800;line-height:1.4;margin:0 0 22px;text-align:center}
+.modal-options{display:grid;gap:10px}
+.modal-option{min-height:62px;border-radius:15px;border:1px solid #cbd8cc;background:#edf4ed;color:#2d5e48;font-weight:750;font-size:18px}
+.modal-option.secondary-option{background:#fbf0e9;border-color:#eddfd7;color:#875344}
+.modal-option.primary-option{background:#386d55;border-color:#386d55;color:white}
+.modal-cancel{min-height:48px;border:0;background:transparent;color:#576b5c}
+.save-alert{position:fixed;bottom:5px;left:8px;z-index:90;color:#aa3c31;font-size:13px}
+.save-alert:empty{display:none}
+@media(max-width:850px){
+ .app-head{padding-inline:17px}
+ .main-content{padding-inline:17px}
+ .cards{gap:12px}
+ .card-art{height:133px}
+ .card-art svg{width:85px;height:85px}
+ .card-content{padding:16px}
+ .card-label{font-size:21px}
+ .card-description{font-size:14px}
+ .crossword-area{grid-template-columns:minmax(0,1fr)}
+ .cross-picture{max-width:420px;margin:0 auto;width:100%}
+ .cross-editor{width:100%}
+}
+@media(max-width:610px){
+ .main-content{padding-inline:12px}
+ .app-head{grid-template-columns:53px 1fr 53px;padding-inline:10px;min-height:66px}
+ .brand{font-size:21px}
+ .header-home,.header-reload{width:49px;height:49px}
+ .welcome{padding:31px 0 22px}
+ .welcome h1{font-size:31px}
+ .cards{grid-template-columns:1fr}
+ .game-card{display:grid;grid-template-columns:115px minmax(0,1fr);min-height:140px}
+ .card-art{height:100%;min-height:140px}
+ .card-content{padding:13px}
+ .card-label{font-size:21px}
+ .card-go{padding:8px 0 0}
+ .game-mast{padding-top:22px}
+ .game-heading{gap:12px}
+ .game-heading h1{font-size:32px}
+ .achievement{min-width:117px}
+ .achievement strong{font-size:15px}
+ .achievement>span:not(.progress-line){font-size:13px}
+ .progress-line{width:115px}
+ .levels-panel{gap:10px;padding:15px 0}
+ .difficulty-caption{font-size:14px}
+ .level-choices{gap:5px}
+ .level-choice{width:43px;height:46px;font-size:19px;border-radius:12px}
+ .board-wrap{padding:6px;border-radius:11px}
+ .sudoku-board{border-width:2px}
+ .sq{font-size:clamp(20px,5.4vw,26px)}
+ .sq.strong-right{border-right-width:2px}
+ .sq.strong-bottom{border-bottom-width:2px}
+ .memo-number{font-size:clamp(10px,2.75vw,12px)}
+ .sudoku-area{gap:10px}
+ .input-dock{grid-template-columns:minmax(0,1fr) 50px minmax(0,1fr);gap:7px;padding:9px;border-radius:13px}
+ .number-pad{gap:4px}
+ .number-key{min-height:43px;border-radius:9px;aspect-ratio:1.05;font-size:22px}
+ .memo-key{padding:2px}
+ .memo-key .nine-key{font-size:clamp(7px,1.8vw,9px)}
+ .erase-button{width:48px;height:59px;border-radius:11px}
+ .nono-board-panel{padding:9px}
+ .nono-grid{grid-template-columns:minmax(45px,68px) repeat(var(--nono-width),minmax(0,1fr));width:min(100%,620px)}
+ .column-clue,.row-clue{font-size:12px}
+ .column-clue{min-height:44px}
+ .cross-editor,.cross-picture{padding:10px}
+ .clue-row{font-size:15px}
+ .game-footer{border-radius:17px}
+ .icon-btn{min-width:53px;height:53px}
+ .result-panel{top:auto;bottom:calc(100px + env(safe-area-inset-bottom));right:12px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* iPad縦画面は盤面と入力をなるべく同一画面に収める。 */
+@media (min-width:611px) and (max-width:900px) and (orientation:portrait){
+ .game-mast{padding-top:18px;margin-bottom:12px}
+ .levels-panel{padding:11px 0 4px}
+ .board-wrap{max-width:514px;padding:10px}
+ .sudoku-board{max-width:490px}
+ .input-dock{max-width:503px;padding:9px;gap:11px;grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr)}
+ .number-pad{gap:5px}
+ .number-key{aspect-ratio:1.09;min-height:45px}
+ .erase-button{width:55px;height:62px}
+ .sudoku-area{gap:11px}
+}
+
+/* 盤面サイズを親要素の縮小から切り離し、iPadの実面積を活用する */
+.nono-board-panel{width:min(100%,655px)}
+.nono-scroll{width:100%}
+.nono-grid{width:100%;max-width:620px}
+@media(min-width:680px) and (max-width:900px){
+ .crossword-area{grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:14px}
+ .cross-picture{max-width:none;padding:10px}
+ .cross-editor{padding:11px}
+ .clue-row{font-size:15px;padding:9px;min-height:59px}
+ .kana-tray{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media (min-width:611px) and (max-width:900px) and (orientation:portrait){
+ .board-wrap{max-width:496px}
+ .sudoku-board{max-width:470px}
+ .input-dock{max-width:475px}
+ .number-key{aspect-ratio:1.18;min-height:45px}
+}
+
+/* 指での連続塗りがしやすく、切替スイッチまで見渡せる最大盤面 */
+.nono-board-panel{width:min(100%,548px)}
+.nono-grid{max-width:525px}
+.memo-key .nine-key{font-size:clamp(10px,1.6vw,14px)}
+@media(max-width:610px){.memo-key .nine-key{font-size:clamp(10px,2.9vw,12px)}}
+
+/* R3: スクロールなしのゲーム画面・明瞭な共通操作 */
+html{height:100%;overflow:hidden}
+body{height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+:root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif}
+.brand,.welcome h1,.game-heading h1,.result-handle strong,.picture-caption{font-family:inherit}
+.site-header{position:relative;top:auto;flex:0 0 auto}
+.main-content,body.is-playing .main-content{flex:1 1 auto;min-height:0;width:100%;max-width:1130px;display:flex;flex-direction:column;overflow:hidden;padding:15px 19px 7px}
+body[data-theme="sudoku"]{--game-accent:#347552;--game-light:#e8f2e8;--game-border:#b3d2b9}
+body[data-theme="nono"]{--game-accent:#a95457;--game-light:#f8ece8;--game-border:#e1bcb9}
+body[data-theme="cross"]{--game-accent:#497ca2;--game-light:#e8f1f8;--game-border:#bcd3e3}
+body[data-theme="home"]{--game-accent:#47745d;--game-light:#ecf1e8;--game-border:#c6d9c8}
+.game-heading h1{color:var(--game-accent)}
+.achievement strong{color:var(--game-accent)}
+.level-choice.active{background:var(--game-accent);border-color:var(--game-accent)}
+.progress-line>span{background:var(--game-accent)}
+.sq.picked,.cross-cell.current{box-shadow:inset 0 0 0 3px var(--game-accent)}
+body[data-theme="cross"] .cross-cell.in-word{background:var(--game-light)}
+body[data-theme="nono"] .nono-cell.painted{background:var(--game-accent)}
+body[data-theme="nono"] .column-clue,body[data-theme="nono"] .row-clue{background:var(--game-light)}
+.ink-option.is-active{color:var(--game-accent)}
+.ink-switch{background:var(--game-light);border-color:var(--game-border)}
+.result-handle{background:var(--game-light)}
+.game-mast{flex:0 0 auto;padding:10px 0 3px;margin-bottom:6px}
+.game-heading h1{font-size:clamp(28px,3vw,36px)}
+.levels-panel{padding:7px 0 5px}
+.level-choice{width:47px;height:47px;font-size:21px}
+.game-stage{flex:1 1 auto;min-height:0;width:100%;display:flex;justify-content:center;align-items:center;overflow:hidden}
+.game-footer{position:relative;bottom:auto;left:auto;transform:none;flex:0 0 auto;width:100%;height:calc(80px + env(safe-area-inset-bottom));min-height:0;background:#f1f4ee;border:0;border-top:2px solid #cbd9ce;border-radius:0;box-shadow:0 -3px 12px #27452f0a;backdrop-filter:none;-webkit-backdrop-filter:none;padding:7px 15px calc(7px + env(safe-area-inset-bottom));z-index:61}
+.bottom-actions{height:100%;max-width:530px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;align-items:center}
+.footer-slot{display:block;min-width:0;height:53px}
+.bottom-actions .icon-btn{width:100%;height:59px;min-width:0;display:flex;align-items:center;justify-content:center;color:#315d49;border-radius:12px}
+.bottom-actions .icon-btn svg{width:32px;height:32px;stroke-width:2.7}
+.bottom-actions .icon-btn:disabled{opacity:.32}
+.empty-footer{height:100%}
+/* ホーム：3×3のゲーム置き場。未使用の6枠には何も表示しない */
+.cards{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:14px;align-content:stretch}
+.game-card{display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1.4fr) minmax(0,1fr);height:100%;min-height:0;border-radius:17px;transition:none}
+.card-art{height:100%;min-height:0}
+.card-art svg{width:min(43%,130px);height:min(80%,125px);min-height:0}
+.game-card.clay .card-art{background:linear-gradient(145deg,#fae9e5,#f1dcd8);color:#af5f60}
+.card-content{min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:8px 16px 9px}
+.card-label{font-size:clamp(16px,2vw,24px);font-weight:800;line-height:1.2}
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:5px;white-space:nowrap}
+.clear-score{margin:0;font-size:clamp(13px,1.5vw,16px)}
+.clear-score strong{font-size:clamp(18px,2vw,24px)}
+.card-arrow{color:var(--game-accent);font-size:27px;line-height:1.0;font-weight:750}
+.game-card.clay .card-arrow{color:#a95457}
+.game-card.blue .card-arrow{color:#497ca2}
+.game-card.moss .card-arrow{color:#347552}
+/* ナンプレ：盤面と入力ボタンは独立してサイズを決める */
+.sudoku-area{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.sudoku-area .board-wrap{flex:0 1 auto;width:min(100%,min(47dvh,500px));aspect-ratio:1;padding:7px;border-radius:14px;min-height:0}
+.sudoku-board{width:100%;height:100%}
+.input-dock{flex:0 0 auto;max-width:none;width:min(100%,860px);grid-template-columns:minmax(0,1fr) 68px minmax(0,1fr);gap:17px;padding:9px 15px;border-radius:14px}
+.number-pad{gap:5px}
+.number-key{aspect-ratio:1.05;min-height:0;max-height:min(6.9dvh,69px);border-radius:11px}
+.eraser-wrap{align-self:center}
+.erase-button{width:62px;height:68px}
+.memo-key .nine-key{font-size:clamp(10px,1.45vw,13px)}
+/* イラストロジック：上側の数字欄の高さと左側の数字欄の幅を揃える */
+.nonogram-area{width:100%;height:100%;min-height:0;display:flex;justify-content:center;align-items:center;gap:10px}
+.nono-board-panel{flex:0 1 auto;width:min(100%,min(535px,calc(100dvh - 362px)));max-width:535px;min-width:0;padding:12px;border-radius:15px}
+.nono-scroll{width:100%;max-width:100%;display:flex;justify-content:center}
+.nono-grid{--clue-size:clamp(44px,7vmin,70px);grid-template-columns:var(--clue-size) repeat(var(--nono-width),minmax(0,1fr));width:100%;max-width:535px;min-width:0}
+.nono-corner{width:var(--clue-size);height:var(--clue-size)}
+.column-clue{height:var(--clue-size);min-height:var(--clue-size);gap:7px}
+.row-clue{width:var(--clue-size);gap:7px;justify-content:center;align-items:center;padding:0 2px;white-space:nowrap}
+.row-clue span,.column-clue span{display:inline-block;min-width:.55em;text-align:center}
+.nonogram-area.review-mode .ink-switch{visibility:hidden;pointer-events:none}
+.nonogram-area.review-mode .nono-board-panel{width:min(100%,min(535px,calc(100dvh - 362px)))}
+.ink-switch{flex:0 0 auto}
+/* クロスワードは現在の操作体系を維持。必要な場合はヒント側だけスクロール可能 */
+.crossword-area{width:100%;height:100%;min-height:0;align-items:center;overflow:hidden}
+.cross-picture{min-width:0;max-height:100%;overflow:hidden}
+.cross-board{max-width:min(100%,min(55dvh,430px))}
+.cross-editor{min-height:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+/* 達成メッセージは盤面と独立したレイヤーに重ねる */
+.result-panel{top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);max-height:calc(100dvh - 180px);overflow:auto}
+.result-panel.minimized{max-height:none}
+@media(min-width:900px) and (orientation:landscape){
+ .sudoku-area{flex-direction:row;gap:22px}
+ .sudoku-area .board-wrap{flex:0 1 auto;width:min(45vw,calc(100dvh - 250px),520px);aspect-ratio:1}
+ .sudoku-area .input-dock{flex:0 1 auto;width:min(50vw,650px)}
+}
+@media(max-width:900px) and (orientation:landscape){
+ .sudoku-area{flex-direction:row;gap:10px}
+ .sudoku-area .board-wrap{width:min(45vw,calc(100dvh - 248px));aspect-ratio:1}
+ .sudoku-area .input-dock{width:min(51vw,540px);gap:5px;grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr);padding:6px}
+ .sudoku-area .number-key{max-height:49px}
+ .sudoku-area .erase-button{width:40px;height:56px}
+ .nono-board-panel{width:min(100%,calc(100dvh - 360px))}
+}
+@media(max-width:610px){
+ .main-content,body.is-playing .main-content{padding:8px 8px 5px}
+ .cards{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:7px}
+ .game-card{display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1.3fr) minmax(0,1fr);min-height:0;border-radius:12px}
+ .card-art{min-height:0}
+ .card-art svg{width:70%;height:75%;max-width:90px;max-height:90px}
+ .card-content{min-width:0;padding:6px 6px}
+ .card-label{font-size:clamp(12px,3.2vw,17px);overflow-wrap:anywhere}
+ .clear-score{font-size:11px}
+ .clear-score strong{font-size:16px}
+ .card-arrow{font-size:19px}
+ .game-mast{padding-top:6px;margin-bottom:3px}
+ .game-heading h1{font-size:26px}
+ .game-heading .game-category{font-size:11px}
+ .level-choice{height:40px;width:40px}
+ .levels-panel{padding:5px 0}
+ .sudoku-area .board-wrap{width:min(100%,min(43dvh,420px));padding:4px}
+ .sudoku-area .input-dock{padding:6px;grid-template-columns:minmax(0,1fr) 43px minmax(0,1fr);gap:4px}
+ .sudoku-area .erase-button{width:42px;height:48px}
+ .sudoku-area .number-key{max-height:49px;min-height:40px}
+ .nono-board-panel{padding:8px;width:min(100%,calc(100dvh - 335px))}
+ .nono-grid{--clue-size:clamp(40px,12vw,51px)}
+ .column-clue,.row-clue{font-size:13px;gap:5px}
+ .game-footer{height:calc(73px + env(safe-area-inset-bottom))}
+ .bottom-actions .icon-btn{height:52px}
+ .result-panel{top:50%;left:50%;right:auto;bottom:auto;max-height:calc(100dvh - 150px)}
+}
+
+/* 盤面のフレックス縮小によるマス欠けを防ぐ */
+.sudoku-area .board-wrap{flex:0 0 auto;width:min(100%,min(44dvh,450px));height:auto;overflow:visible}
+.crossword-area{align-items:start}
+@media(min-width:900px) and (orientation:landscape){
+ .sudoku-area .board-wrap{flex:0 0 auto;width:min(44vw,calc(100dvh - 265px),500px)}
+}
+@media(max-width:900px) and (orientation:landscape){
+ .sudoku-area .board-wrap{flex:0 0 auto;width:min(43vw,calc(100dvh - 265px))}
+}
+@media(max-width:610px) and (orientation:portrait){
+ .sudoku-area .board-wrap{width:min(100%,min(43dvh,380px))}
+}
+
+/* ジャンルごとの盤面カラー。共通の操作帯は中立色を維持。 */
+body[data-theme="nono"] .nono-grid{border-color:#a95457;background:#d4a9a7}
+body[data-theme="nono"] .nono-board-panel{border-color:#e4c8c4}
+body[data-theme="nono"] .nono-cell{border-color:#e5cfc9}
+body[data-theme="nono"] .ink-option.is-active{color:#a95457}
+body[data-theme="cross"] .cross-board{border-color:#4b7290;background:#7194af}
+body[data-theme="cross"] .cross-block{background:#648299}
+body[data-theme="cross"] .clue-row.current{border-color:#82b0d1;background:#e6f1fa}
+body[data-theme="cross"] .kana-key{background:#ecf3f9;border-color:#cbdce9;color:#37698c}
+body[data-theme="cross"] .erase-kana{background:#f6e9e0;color:#a25c4a}
+body[data-theme="cross"] .cross-editor,body[data-theme="cross"] .cross-picture{border-color:#c8d9e5}
+body[data-theme="sudoku"] .board-wrap{border-color:#c9d9c9}
+body.is-playing .result-panel .next-btn{background:var(--game-accent)}
+
+/* R3.1 メイン画面：カードの余白を整理し、開始位置を下げる */
+body[data-theme="home"] .main-content{padding-top:36px}
+body[data-theme="home"] .cards{
+ flex:0 0 auto;
+ grid-template-rows:repeat(3,clamp(185px,25dvh,218px));
+ align-content:start;
+}
+body[data-theme="home"] .game-card{
+ grid-template-rows:minmax(0,1.15fr) minmax(0,1fr);
+}
+body[data-theme="home"] .card-content{
+ justify-content:flex-start;
+ gap:7px;
+ padding-top:9px;
+}
+body[data-theme="home"] .card-foot{margin-top:0}
+@media(max-width:610px){
+ body[data-theme="home"] .main-content{padding-top:28px}
+ body[data-theme="home"] .cards{
+  grid-template-rows:repeat(3,clamp(172px,24dvh,205px));
+ }
+ body[data-theme="home"] .card-content{gap:5px;padding-top:8px}
+}
+
+/* R3.3：ホームカードの文字はCSSグリッドでマスの中央へ正確に置く */
+.card-art .card-preview{
+ display:grid;
+ aspect-ratio:1;
+ width:min(43%,130px);
+ height:auto;
+ place-items:stretch;
+ flex:0 0 auto;
+ border:2px solid currentColor;
+ overflow:hidden;
+ background:var(--white);
+}
+.card-preview .preview-cell{
+ display:grid;
+ place-items:center;
+ min-width:0;
+ min-height:0;
+ padding:0;
+ background:#fffefb;
+ font-weight:800;
+ line-height:1;
+ border-right:1px solid #c9d8cd;
+ border-bottom:1px solid #c9d8cd;
+}
+.card-preview.preview-sudoku{grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr))}
+.card-preview.preview-sudoku .preview-cell{font-size:clamp(7px,.8vw,11px);color:#35674e}
+.card-preview.preview-sudoku .preview-cell.block-right{border-right:2px solid #42765f}
+.card-preview.preview-sudoku .preview-cell.block-bottom{border-bottom:2px solid #42765f}
+.card-preview.preview-cross{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr))}
+.card-preview.preview-cross .preview-cell{font-size:clamp(11px,1.5vw,16px);color:#4f7892;border-color:#bcd0de}
+.card-preview.preview-cross .preview-cell.blocked{background:#557e96;border-color:#557e96}
+body[data-theme="home"] .header-home{visibility:hidden;pointer-events:none}
+.app-head{
+ padding-top:calc(21px + env(safe-area-inset-top));
+ padding-bottom:10px;
+ min-height:83px;
+}
+@media(display-mode:standalone){
+ .app-head{padding-top:calc(28px + env(safe-area-inset-top))}
+}
+body[data-theme="home"] .main-content{padding-top:48px}
+body[data-theme="home"] .cards{grid-template-rows:repeat(3,clamp(180px,23dvh,200px))}
+body[data-theme="home"] .game-card{grid-template-rows:minmax(0,1.35fr) minmax(0,.85fr)}
+body[data-theme="home"] .card-content{gap:13px;padding-top:10px;padding-bottom:5px}
+body[data-theme="home"] .card-foot{margin-top:0}
+@media(max-width:610px){
+ .app-head{min-height:79px;padding-top:calc(21px + env(safe-area-inset-top))}
+ body[data-theme="home"] .main-content{padding-top:40px}
+ body[data-theme="home"] .cards{grid-template-rows:repeat(3,clamp(169px,21dvh,188px))}
+ body[data-theme="home"] .game-card{grid-template-rows:minmax(0,1.28fr) minmax(0,.96fr)}
+ body[data-theme="home"] .card-content{gap:8px;padding-top:9px;padding-bottom:5px}
+ .card-art .card-preview{width:70%;max-width:90px}
+ .card-preview.preview-sudoku .preview-cell{font-size:8px}
+ .card-preview.preview-cross .preview-cell{font-size:12px}
+}
+@media(max-width:610px) and (display-mode:standalone){
+ .app-head{padding-top:calc(28px + env(safe-area-inset-top))}
+}
+
+/* ヘッダーを高くした分、縦画面では盤面を少し縮めて全操作を収める */
+@media(min-width:611px) and (max-width:900px) and (orientation:portrait){
+ .sudoku-area .board-wrap{width:min(100%,min(42dvh,430px))}
+}
+@media(max-width:610px) and (orientation:portrait){
+ .sudoku-area .board-wrap{width:min(100%,min(41dvh,366px))}
+}
+
+/* ホームの3作品は図柄の実際の見かけの大きさを揃える。
+   イラストロジックはSVG内に7%の余白があるため、SVG要素だけ大きくする。 */
+body[data-theme="home"] .card-art .card-preview{
+ width:min(46%,120px);
+ height:auto;
+ aspect-ratio:1;
+}
+body[data-theme="home"] .card-art > svg{
+ width:min(53.5%,140px);
+ height:auto;
+ aspect-ratio:1;
+ max-height:100%;
+}
+/* 日付とおまかせを持つホーム専用フッター */
+.home-footer-inner{
+ width:min(600px,100%);
+ height:100%;
+ margin:0 auto;
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+ align-items:center;
+ gap:9px;
+}
+.home-footer-date{
+ justify-self:start;
+ font-size:clamp(15px,2.2vw,19px);
+ font-weight:700;
+ color:#5d7665;
+ white-space:nowrap;
+}
+.random-play{
+ min-height:53px;
+ min-width:145px;
+ border:1px solid #bfd4c4;
+ border-radius:15px;
+ background:#fffefa;
+ color:#31644e;
+ padding:6px 17px;
+ display:flex;
+ gap:11px;
+ align-items:center;
+ justify-content:center;
+ font-size:18px;
+ font-weight:780;
+ box-shadow:0 2px 6px #264a3310;
+}
+.random-play span{font-size:26px;line-height:1}
+@media(max-width:610px){
+ body[data-theme="home"] .card-art .card-preview{width:min(55%,88px)}
+ body[data-theme="home"] .card-art > svg{width:min(64%,103px)}
+ .random-play{min-width:118px;min-height:50px;padding:4px 9px;font-size:16px;gap:6px}
+ .random-play span{font-size:23px}
+ .home-footer-inner{gap:4px}
+}
+
+/* 完成した絵の題名は盤面を動かさず結果パネルに表示する */
+.completed-picture-name{margin:2px 0 4px;text-align:center;font-size:clamp(20px,2.6vw,25px);font-weight:800;color:var(--game-accent)}
+
+/* Prepared question stock: each selected difficulty can run out independently. */
+.puzzle-preparing{
+ width:min(520px,100%);max-height:100%;padding:32px 24px;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:14px;text-align:center;background:var(--white);border:1px solid var(--line);
+ border-radius:23px;box-shadow:0 7px 25px #32493112;
+}
+.preparing-symbol{display:grid;place-items:center;width:65px;height:65px;
+ border-radius:20px;color:var(--game-accent);background:var(--game-light);font-size:35px}
+.puzzle-preparing h2{margin:0;font-size:clamp(20px,3vw,27px);line-height:1.4}
+.puzzle-preparing p{margin:0;font-size:16px;color:var(--ink-soft)}
+.preparing-home,.result-home{
+ min-height:52px;padding:9px 18px;
+ background:var(--white);border:1px solid var(--game-border);
+ color:var(--game-accent);border-radius:13px;font-weight:750;
+}
+.preparing-home{margin-top:7px;min-width:150px}
+.result-actions{display:grid;grid-template-columns:1fr 1.35fr;gap:9px}
+.result-actions .next-btn{min-width:0;padding:8px;min-height:53px;font-size:17px}
+.result-actions .result-home{min-width:0;padding:8px;font-size:17px}
+@media(max-width:610px){
+ .puzzle-preparing{padding:22px 14px;gap:11px}
+ .puzzle-preparing h2{font-size:20px}
+ .result-actions .next-btn,.result-actions .result-home{font-size:15px}
+}
+
+/* ナンプレの消去は迷わない大きな×記号 */
+.erase-button .erase-mark{display:block;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:32px;font-weight:750;line-height:1;color:#925637}

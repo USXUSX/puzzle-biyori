@@ -1,0 +1,584 @@
+'use strict';
+const {catalog,solved,range}=Puzzles,S=PuzzleStore;
+const root=document.querySelector('#main'),status=document.querySelector('#status');
+const headerHome=document.querySelector('#home'),footer=document.querySelector('#game-footer');
+let storage;try{storage=localStorage}catch{}
+const repo=S.localRepo(storage,()=>status.textContent='保存できません。終了すると進行状況が消えます。');
+const state=repo.read();
+state.gameStats??={};state.feedback??={};state.playRecords??=[];
+if(S.prune(state,Date.now()))repo.write(state);
+let view='home',game=null,session=null,modal=null,restoreFocus=null,stroke=null;
+const persist=()=>repo.write(state);
+const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+const b=(label,action,cls='',attr='')=>`<button type="button" class="${cls}" data-a="${action}" ${attr}>${label}</button>`;
+const keyOf=(k,l)=>k+':'+l;
+const clears=k=>state.gameStats[k]?.clears||0;
+const unlocked=k=>Math.min(20,2+Math.floor(clears(k)/10));
+const levelOf=k=>Math.min(Math.max(0,state.levels[k]??0),unlocked(k)-1);
+const available=(k,l,serial)=>Number.isInteger(l)&&serial>=0&&serial<catalog[k].count(l);
+const playableLevels=k=>range(unlocked(k)).filter(l=>available(k,l,state.slots[keyOf(k,l)]?.serial??0));
+const hintLimit=l=>3+l;
+function slot(k,l){
+ const s=state.slots[keyOf(k,l)]??={serial:0,data:null,moves:[],ms:0};
+ s.moves??=[];s.redos??=[];s.notes??=[];s.hintsUsed??=0;s.hintStage??={};s.finished??=null;
+ return s;
+}
+const icons={
+ home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+ undo:'<path d="M9 6 3 12l6 6"/><path d="M3 12h11a6 6 0 0 1 6 6"/>',
+ redo:'<path d="m15 6 6 6-6 6"/><path d="M21 12H10a6 6 0 0 0-6 6"/>',
+ reset:'<path d="M4 11a8 8 0 1 1 2 6"/><path d="M4 4v7h7"/>',
+ hint:'<path d="M9 18h6m-5 3h4"/><path d="M9 15a7 7 0 1 1 6 0l-1 3h-4z"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+ erase:'<path d="m8 4 13 13-4 4H7L2 16z"/><path d="M12 21h10"/>',
+ close:'<path d="M5 5 19 19M19 5 5 19"/>',
+ down:'<path d="m6 9 6 6 6-6"/>'
+};
+const svg=(name,size=27)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
+const iconBtn=(name,action,title,{disabled=false,count=null}={})=>
+ b(svg(name)+(count===null?'':`<span class="count-badge">${count}</span>`),action,'icon-btn',`aria-label="${title}" title="${title}" ${disabled?'disabled':''}`);
+const bigIcon=k=>{
+ if(k==='sudoku'){
+  const entries=new Map([[1,7],[22,2],[42,9],[65,5],[80,4]]);
+  return `<span class="card-preview preview-sudoku" aria-hidden="true">${range(81).map(i=>
+   `<span class="preview-cell ${i%9===2||i%9===5?'block-right':''} ${Math.floor(i/9)%9===2||Math.floor(i/9)%9===5?'block-bottom':''}">${entries.get(i)||''}</span>`
+  ).join('')}</span>`;
+ }
+ if(k==='cross'){
+  const entries=new Map([[1,'さ'],[2,'く'],[3,'ら'],[7,'つ'],[12,'み'],[17,'れ']]);
+  const open=new Set([1,2,3,7,10,11,12,13,14,17,21,22,23]);
+  return `<span class="card-preview preview-cross" aria-hidden="true">${range(25).map(i=>
+   `<span class="preview-cell ${open.has(i)?'':'blocked'}">${entries.get(i)||''}</span>`
+  ).join('')}</span>`;
+ }
+ return `<svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+ <rect x="7" y="7" width="86" height="86"/>
+ ${range(4).map(i=>`<path d="M${7+(i+1)*86/5} 7V93M7 ${7+(i+1)*86/5}H93" opacity=".4"/>`).join('')}
+ <path d="M41 24h17v17H41zM24 41h52v17H24zM24 59h17v17H24zM58 59h18v17H58z" fill="currentColor" stroke="none"/></svg>`;
+};
+function begin(k,l){
+ if(view==='play')pause();
+ const lv=Math.min(Math.max(0,l),unlocked(k)-1);
+ state.levels[k]=lv;
+ const s=slot(k,lv),p=catalog[k].get(s.serial,lv);
+ game={k,l:lv,s,p,selected:p?(k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:0):-1,word:0,ink:1,highlightDigit:0,hintMark:-1,hintText:'',unlockNew:0};
+ view='play';modal=null;session={touched:false,last:null};
+ persist();render();
+}
+function pause(){
+ if(game&&session?.touched&&!game.s.finished){S.activity(state,'pause',game.k,Date.now());recordPlay('paused');persist();}
+ session=null;
+}
+function navigate(to){
+ if(view==='play')pause();
+ view=to;game=null;modal=null;render();
+}
+function values(){
+ if(!game)return [];
+ return game.s.data??(game.k==='sudoku'?game.p.givens:Array(game.p.solution.length).fill(0));
+}
+// 盤面操作を始めた時点から、同じ問題の進行状況を1件に集約して記録する。
+function recordPlay(result='playing'){
+ if(!game)return null;
+ const {k,l,s}=game,now=Date.now();
+ s.playKey??=k+':'+l+':'+s.serial+':'+now;
+ let rec=state.playRecords.find(x=>x.id===s.playKey);
+ if(!rec){
+  rec={id:s.playKey,kind:k,difficulty:l+1,puzzleSerial:s.serial,startedAt:now,updatedAt:now,elapsedMs:0,hintsUsed:0,result:'playing'};
+  state.playRecords.push(rec);
+ }
+ rec.updatedAt=now;rec.elapsedMs=s.ms||0;rec.hintsUsed=s.hintsUsed||0;rec.result=result;
+ if(result==='cleared'||result==='abandoned')rec.finishedAt=now;
+ if(state.playRecords.length>1200)state.playRecords=state.playRecords.slice(-1200);
+ return rec;
+}
+function activity(initial){
+ if(!session)session={touched:false,last:null};
+ const t=Date.now(),gap=session.last===null?0:t-session.last;
+ if(!session.touched)S.activity(state,initial?'start':'resume',game.k,t);
+ if(gap>=0&&gap<=S.MAX_GAP)game.s.ms+=gap;
+ S.activity(state,'touch',game.k,t,gap);
+ session.touched=true;session.last=t;
+ recordPlay();
+}
+function snapshot(){
+ return {data:game.s.data?[...game.s.data]:null,notes:[...game.s.notes]};
+}
+function savedMove(before,after){
+ const s=game.s;s.moves.push({before,after});if(s.moves.length>200)s.moves.shift();s.redos=[];
+}
+function finishCheck(){
+ const {p,k,s,l}=game;
+ if(!s.data||!solved(p,s.data,k))return false;
+ s.finished='solved';
+ state.gameStats[k]??={clears:0};
+ state.gameStats[k].clears++;
+ if(clears(k)%10===0)game.unlockNew=unlocked(k);
+ S.activity(state,'clear',k,Date.now(),s.ms);
+ recordPlay('cleared');persist();render();return true;
+}
+function updateCell(i,v,{note=false}={}){
+ const {p,s,k}=game;
+ if(s.finished||i<0||i>=p.solution.length||p.solution[i]===null||p.givens?.[i])return;
+ const a=values(),old=a[i],mask=s.notes[i]||0;
+ const before=snapshot();
+ if(note){
+  if(k!=='sudoku'||old||v<1||v>9)return;
+  s.notes[i]=mask^(1<<(v-1));
+ }else{
+  if(old===v&&!mask)return;
+  if(!s.data)s.data=[...a];
+  s.data[i]=v;
+  if(k==='sudoku')s.notes[i]=0;
+ }
+ activity(before.data===null);
+ savedMove(before,snapshot());
+ game.highlightDigit=0;
+ if(finishCheck())return;
+ if(k==='cross'&&v){
+  const cells=p.words[game.word].cells,pos=cells.indexOf(i);
+  if(pos>=0&&pos+1<cells.length){game.selected=cells[pos+1];restoreFocus='cell:'+game.selected;}
+ }
+ persist();render();
+}
+function applySnapshot(snapshot){
+ const s=game.s;s.data=snapshot.data?[...snapshot.data]:null;s.notes=[...snapshot.notes];
+}
+function undo(){
+ const s=game.s;if(s.finished||!s.moves.length)return;
+ let m=s.moves.pop();
+ if(Array.isArray(m)){
+  const [i,old]=m,prev=snapshot();const next=snapshot();
+  if(!next.data)next.data=[...values()];
+  next.data[i]=old;m={before:next,after:prev};
+ }
+ s.redos.push(m);applySnapshot(m.before);
+ game.hintText='';activity(false);persist();render();
+}
+function redo(){
+ const s=game.s;if(s.finished||!s.redos.length)return;
+ const m=s.redos.pop();s.moves.push(m);applySnapshot(m.after);
+ activity(false);if(finishCheck())return;persist();render();
+}
+function changed(){
+ const {s,p,k}=game;
+ return !!s.notes.some(Boolean)||!!s.data?.some((v,i)=>v!==(k==='sudoku'?p.givens[i]:0));
+}
+function restart(){
+ const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.finished=null;s.ms=0;s.playKey=null;
+ game.hintText='';game.hintMark=-1;game.highlightDigit=0;
+ game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:0;
+ session={touched:false,last:null};persist();render();
+}
+function abandon(){
+ const s=game.s;s.finished='abandoned';game.hintText='';recordPlay('abandoned');persist();render();
+}
+function next(){
+ const {k,l,s}=game;
+ s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.finished=null;s.ms=0;s.playKey=null;
+ persist();begin(k,l);
+}
+function select(i){
+ if(game.s.finished)return;
+ if(game.k==='sudoku'){
+  const n=game.p.givens[i];
+  game.highlightDigit=n&&(game.highlightDigit!==n||game.selected!==i)?n:0;
+ }else if(game.k==='cross'){
+  const options=game.p.words.flatMap((w,j)=>w.cells.includes(i)?[j]:[]);
+  if(!options.length)return;
+  if(!options.includes(game.word))game.word=options[0];
+  else if(game.selected===i&&options.length>1)game.word=options.find(j=>j!==game.word);
+ }
+ game.selected=i;render();
+}
+function sudokuConflict(a,i){
+ const v=a[i];if(!v)return false;
+ const r=Math.floor(i/9),c=i%9,br=Math.floor(r/3),bc=Math.floor(c/3);
+ return range(81).some(j=>j!==i&&a[j]===v&&(Math.floor(j/9)===r||j%9===c||
+  (Math.floor(Math.floor(j/9)/3)===br&&Math.floor((j%9)/3)===bc)));
+}
+
+// 「確定しているマス」からヒントを選ぶための、行・列候補照合
+function lineRuns(arr){const result=[];let n=0;for(const v of [...arr,0]){if(v)n++;else if(n){result.push(n);n=0;}}return result;}
+function nextNonogramHint(){
+ const p=game.p,a=values(),w=p.width||p.n,h=p.height||p.n;
+ const forced=[];
+ function scan(count,lines,idx){
+  for(let r=0;r<count;r++){
+   const ids=idx(r),req=lines[r];
+   const possibles=[];
+   for(let m=0;m<(1<<ids.length);m++){
+    const cells=ids.map((_,j)=>(m>>j)&1);
+    if(String(lineRuns(cells))!==String(req))continue;
+    if(!ids.every((id,j)=>a[id]===0||a[id]===1+Number(cells[j]===0)))continue;
+    possibles.push(cells);
+   }
+   if(!possibles.length)continue;
+   for(let j=0;j<ids.length;j++){
+    const id=ids[j];
+    if(a[id]===0&&possibles.every(v=>v[j]===possibles[0][j]))forced.push([id,possibles[0][j]?1:2]);
+   }
+  }
+ }
+ scan(h,p.rows,r=>range(w).map(c=>r*w+c));
+ scan(w,p.cols,c=>range(h).map(r=>r*w+c));
+ const usable=forced.filter(([i,v])=>a[i]!==v);
+ const best=usable.find(([,v])=>v===1)||usable[0];
+ if(best)return best;
+ // 誤入力で矛盾したときも先へ進めるよう、正解との違いを一つ修正
+ const wrong=range(a.length).find(i=>(a[i]===1?1:0)!==p.solution[i]&&a[i]!==0);
+ if(wrong!==undefined)return [wrong,p.solution[wrong]===1?1:2];
+ const empty=range(a.length).find(i=>!a[i]);
+ return empty===undefined?null:[empty,p.solution[empty]===1?1:2];
+}
+const extraClues={
+ 'さくらもち':'春になると和菓子屋で見かけます。','あさひ':'一日の始まりの光。','そらまめ':'空に向かってさやが伸びます。',
+ 'はちみつ':'パンにつけてもおいしい甘味。','ひなまつり':'桃の節句の別名。','あひる':'白い羽と平たいくちばし。',
+ 'こまつな':'おひたしにも使う葉野菜。','きりん':'長い首で高い葉を食べます。',
+ 'こいのぼり':'空を泳ぐ魚の飾り。','たこやき':'丸い鉄板で焼く粉もの。','きのこ':'秋に山で探すことも。','みりん':'甘みのある和食の調味料。',
+ 'あまのがわ':'夜空を横切る光の川。','こあら':'木の上で長く眠る動物。','みのむし':'木の枝からぶら下がる小さな袋。','かわら':'日本家屋の屋根の材料。',
+ 'かきごおり':'冷たい氷のお菓子。','みかん':'冬に食べたくなる柑橘。','こごみ':'春の山菜の一種。','くりすます':'冬の贈り物の季節。',
+ 'ゆきだるま':'にんじんの鼻が似合います。','おゆ':'お茶を入れる前に沸かすもの。','えだまめ':'夏のおつまみの定番。','あまざけ':'ひな祭りや冬の飲み物。'
+};
+function hint(){
+ if(!game||game.k==='sudoku'||game.s.finished)return;
+ const s=game.s;if(s.hintsUsed>=hintLimit(game.l))return;
+ if(game.k==='nono'){
+  const move=nextNonogramHint();if(!move)return;
+  s.hintsUsed++;game.hintMark=move[0];recordPlay();
+  updateCell(move[0],move[1]);return;
+ }
+ const w=game.p.words[game.word],stage=s.hintStage[game.word]||0;
+ if(stage>=3){game.hintText='別のヒントを選んでください。';render();return;}
+ s.hintStage[game.word]=stage+1;s.hintsUsed++;recordPlay();
+ if(stage===0){
+  game.hintText=extraClues[w.answer]||'答えは'+w.cells.length+'文字です。';
+  persist();render();return;
+ }
+ const before=snapshot();if(!s.data)s.data=[...values()];
+ if(stage===1){s.data[w.cells[0]]=game.p.solution[w.cells[0]];game.hintText='最初の一文字を入れました。';}
+ else {for(const i of w.cells)s.data[i]=game.p.solution[i];game.hintText='この言葉の答えを入れました。';}
+ savedMove(before,snapshot());activity(before.data===null);
+ if(finishCheck())return;
+ persist();render();
+}
+function handleModal(action){
+ if(action==='cancel'){modal=null;render();return;}
+ if(action==='reset'){modal={step:'select'};render();return;}
+ if(action==='restart'||action==='abandon'){modal={step:'confirm',action};render();return;}
+ if(action==='confirm'){
+  const job=modal?.action;modal=null;
+  if(job==='restart')restart();
+  else if(job==='abandon')abandon();
+ }
+}
+const colorPalettes={
+ '小さな家':['#cf775e','#dfbd80','#729b79'],'角砂糖':['#d6c6af','#9aabaf','#e6d8ba'],
+ 'マグカップ':['#567f9b','#d4a569','#6d9a8a'],'菱模様':['#7e81ae','#ba86a6','#d9b379'],
+ '小さな木':['#6d9d6a','#529282','#a87550'],'小さなヨット':['#568aad','#dbc184','#bd795f'],
+ '山並み':['#6d96a3','#7c9d86','#aeb7c2'],'手さげかばん':['#b87e6a','#dfae7a','#7b9f8d'],
+ '水差し':['#6e9eaa','#65889e','#c4a26d']
+};
+function cellPaint(p,i){
+ const palette=colorPalettes[p.title]||['#648d9e','#b4a36a','#7da681'];
+ const w=p.width||p.n,row=Math.floor(i/w);
+ return palette[Math.min(palette.length-1,Math.floor(row/Math.max(1,(p.height||p.n)/palette.length)))];
+}
+const barProgress=k=>`<span class="progress-line"><span style="width:${clears(k)%10*10}%"></span></span>`;
+function overview(){
+ return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).map(p=>
+ `<button type="button" class="game-card ${p.theme}" data-a="open:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回">
+ <span class="card-art">${bigIcon(p.id)}</span>
+ <span class="card-content"><span class="card-label">${p.name}</span>
+ <span class="card-foot"><span class="clear-score">クリア <strong>${clears(p.id)}</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span>
+ </span></button>`).join('')}</section>`;
+}
+function headerInfo(){
+ const k=game.k,l=game.l,levelNow=unlocked(k),start=Math.max(1,levelNow-3),levelButtons=range(5).map(j=>{
+  const n=start+j,locked=n>levelNow,selected=l===n-1;
+  return b(`<span>${n}</span>${locked?`<span class="lock-mini">${svg('lock',16)}</span>`:''}`,'level:'+(n-1),
+  'level-choice'+(locked?' locked':'')+(selected?' active':''),
+  `aria-label="難易度${n}${locked?' 未開放':''}" aria-pressed="${selected}" ${locked?'disabled':''}`);
+ }).join('');
+ return `<section class="game-mast"><div class="game-heading">
+ <div><span class="game-category">${game.k==='sudoku'?'数字':game.k==='nono'?'絵をつくる':'ことば'}</span><h1>${catalog[k].name}</h1></div>
+ <div class="achievement"><strong>クリア ${clears(k)} 回</strong><span>次の開放 ${clears(k)%10} / 10</span>${barProgress(k)}</div>
+ </div><div class="levels-panel"><span class="difficulty-caption">難易度</span><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div></section>`;
+}
+function actionFooter(){
+ footer.hidden=false;
+ if(view!=='play'||!game){
+  const date=new Date().toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',weekday:'short'});
+  footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}<span class="home-footer-balance" aria-hidden="true"></span></div>`;
+  return;
+ }
+ const locked=!!game.s.finished,preparing=!game.p;
+ const hintControl=game.k==='sudoku'?'<span class="footer-slot" aria-hidden="true"></span>':
+  iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||game.s.hintsUsed>=hintLimit(game.l),count:hintLimit(game.l)-game.s.hintsUsed});
+ footer.innerHTML=`<div class="bottom-actions">
+ ${iconBtn('home','home','メニューへ')}
+ ${iconBtn('undo','undo','戻す',{disabled:locked||preparing||!game.s.moves.length})}
+ ${iconBtn('redo','redo','進む',{disabled:locked||preparing||!game.s.redos.length})}
+ ${hintControl}
+ ${iconBtn('reset','reset','最初から・諦める',{disabled:locked||preparing})}
+ </div>`;
+}
+function sudokuBoard(){
+ const a=values(),p=game.p,s=game.s,review=!!s.finished;
+ const board=`<div class="sudoku-board" role="grid" aria-label="ナンプレの盤面">${range(81).map(i=>{
+  const orig=p.givens[i],v=a[i],wrong=review&&v!==p.solution[i],digit=wrong?p.solution[i]:v,notes=s.notes[i]||0;
+  const classes=['sq',orig?'fixed':'player',!review&&game.selected===i?'picked':'',
+   !review&&game.highlightDigit&&v===game.highlightDigit?'same':'',
+   !review&&sudokuConflict(a,i)?'conflict':'',
+   review&&wrong?'answer-red':'',
+   i%9===2||i%9===5?'strong-right':'',
+   Math.floor(i/9)%9===2||Math.floor(i/9)%9===5?'strong-bottom':''].join(' ');
+  const contents=digit?`<span class="big-number">${digit}</span>`:notes?`<span class="mini9">${range(9).map(j=>`<span class="memo-number ${!review&&((notes&(1<<j))&&range(81).some(other=>other!==i&&a[other]===j+1&&(Math.floor(other/9)===Math.floor(i/9)||other%9===i%9||(Math.floor(Math.floor(other/9)/3)===Math.floor(Math.floor(i/9)/3)&&Math.floor((other%9)/3)===Math.floor((i%9)/3)))))?'conflict-note':''}">${notes&(1<<j)?j+1:''}</span>`).join('')}</span>`:'';
+  return b(contents,'cell:'+i,classes,`aria-label="${Math.floor(i/9)+1}行${i%9+1}列 ${digit||'空欄'}${orig?'固定':notes?'メモあり':''}" ${review?'disabled':''}`);
+ }).join('')}</div>`;
+ if(review)return `<section class="board-wrap sudoku-alone">${board}</section>`;
+ const memoKeys=range(9).map(j=>b(`<span class="nine-key">${range(9).map(q=>`<span>${q===j?j+1:''}</span>`).join('')}</span>`,'note:'+(j+1),'number-key memo-key',`aria-label="メモ ${j+1}"`)).join('');
+ const numberKeys=range(9).map(j=>b(j+1,'key:'+(j+1),'number-key normal-key',`aria-label="数字 ${j+1}"`)).join('');
+ return `<div class="sudoku-area"><section class="board-wrap">${board}</section>
+ <section class="input-dock" aria-label="数字とメモの入力">
+ <div class="number-pad" aria-label="メモ入力">${memoKeys}</div>
+ <div class="eraser-wrap">${b('<span class="erase-mark" aria-hidden="true">✕</span>','key:0','erase-button', 'aria-label="消す" title="消す"')}</div>
+ <div class="number-pad" aria-label="数字入力">${numberKeys}</div></section></div>`;
+}
+function nonoBoard(){
+ const p=game.p,s=game.s,w=p.width||p.n,h=p.height||p.n,a=values(),review=!!s.finished;
+ const clues=`<span class="nono-corner"></span>${p.cols.map((line,col)=>`<span class="column-clue" aria-label="${col+1}列 ${line.join('、')||0}">${(line.length?line:[0]).map(x=>`<span>${x}</span>`).join('')}</span>`).join('')}`;
+ const rows=p.rows.map((line,row)=>{
+  const label=`<span class="row-clue" aria-label="${row+1}行 ${line.join('、')||0}">${(line.length?line:[0]).map(n=>`<span>${n}</span>`).join('')}</span>`;
+  const cells=range(w).map(col=>{
+   const i=row*w+col,filled=review?!!p.solution[i]:a[i]===1,marked=!review&&a[i]===2;
+   const color=review&&filled?`style="--picture-color:${cellPaint(p,i)}"`:'';
+   return b(marked?'×':'','cell:'+i,
+    'nono-cell'+(filled?' painted':'')+(marked?' crossed':'')+(review&&filled?' picture-pixel':'')+(game.hintMark===i?' hint-focus':''),
+    `data-i="${i}" aria-label="${row+1}行${col+1}列 ${filled?'ぬり':marked?'バツ':'空欄'}" ${color} ${review?'disabled':''}`);
+  }).join('');
+  return label+cells;
+ }).join('');
+ const grid=`<div class="nono-grid" style="--nono-columns:${w+1};--nono-width:${w}" role="group" aria-label="イラストロジックの盤面">${clues}${rows}</div>`;
+
+ const switcher=`<div class="ink-switch" role="group" aria-label="塗り方"><button type="button" class="ink-option ${game.ink===1?'is-active':''}" data-a="ink:1" aria-label="塗る" aria-pressed="${game.ink===1}"><span class="paint-icon"></span></button>
+ <button type="button" class="ink-option ${game.ink===2?'is-active':''}" data-a="ink:2" aria-label="バツ" aria-pressed="${game.ink===2}"><span class="x-icon">×</span></button></div>`;
+ return `<div class="nonogram-area ${review?'review-mode':''}"><div class="nono-board-panel"><div class="nono-scroll">${grid}</div></div>${switcher}</div>`;
+}
+function crosswordBoard(){
+ const p=game.p,s=game.s,a=values(),review=!!s.finished;
+ const cells=range(p.n*p.rows).map(i=>{
+  if(p.solution[i]===null)return '<span class="sq cross-block" aria-hidden="true"></span>';
+  const start=p.words.find(w=>w.cells[0]===i),isWrong=review&&a[i]!==p.solution[i];
+  const v=isWrong?p.solution[i]:a[i];
+  return b(`${start?`<span class="word-no">${start.label.split(' ')[1]}</span>`:''}${v||''}`,'cell:'+i,
+  'sq cross-cell'+(game.selected===i&&!review?' picked':'')+(p.words[game.word].cells.includes(i)&&!review?' in-word':'')+(isWrong?' answer-red':''),
+  `aria-label="${Math.floor(i/p.n)+1}行${i%p.n+1}列 ${v||'空欄'}" ${review?'disabled':''}`);
+ }).join('');
+ const puzzle=`<div class="cross-board" style="--cross-columns:${p.n}" role="group" aria-label="クロスワード盤面">${cells}</div>`;
+ if(review)return `<div class="crossword-area"><div class="cross-picture">${puzzle}</div></div>`;
+ const hints=p.words.map((word,i)=>b(`<span class="clue-label">${word.label}</span><span>${safe(word.clue)}</span>`,'word:'+i,'clue-row'+(i===game.word?' current':''),
+  `aria-pressed="${i===game.word}"`)).join('');
+ const keys=p.tray.map(v=>b(safe(v),'key:'+v,'kana-key')).join('');
+ return `<div class="crossword-area"><div class="cross-picture">${puzzle}</div><div class="cross-editor"><div class="clue-list">${hints}</div><div class="kana-tray">${keys}${b('✕','key:0','kana-key erase-kana','aria-label="消す"')}</div>${game.hintText?`<p class="tip-message" role="status">${safe(game.hintText)}</p>`:''}</div></div>`;
+}
+function resultPanel(){
+ const s=game.s;if(!s.finished)return '';
+ const win=s.finished==='solved',k=game.k;
+ const feedback=state.feedback[k+':'+game.l+':'+s.serial];
+ const rate=win?`<div class="difficulty-answer" aria-label="難易度の感想">${[['easy','簡単'],['normal','普通'],['hard','難しい']].map(([id,label])=>b(label,'rate:'+id,'rating-choice'+(feedback===id?' chosen':''),`aria-pressed="${feedback===id}"`)).join('')}</div>`:'';
+ const alert=win&&game.unlockNew?`<div class="unlock-line">✦ 難易度 ${game.unlockNew} が開放されました</div>`:'';
+ const pictureName=k==='nono'?`<p class="completed-picture-name">${safe(game.p.title)}</p>`:'';
+ return `<aside class="result-panel" id="result-panel" ${game.panelPos?`style="left:${game.panelPos.x}px;top:${game.panelPos.y}px;right:auto;bottom:auto;transform:none"`:''} aria-label="${win?'クリア結果':'正解の確認'}">
+ <div class="result-handle" id="result-drag" aria-label="ドラッグして移動"><span class="result-grip" aria-hidden="true">⋮⋮</span><strong>${win?'クリア！':'正解はこちら'}</strong></div>
+ <div class="result-body">
+ ${alert}
+ ${pictureName}
+ ${rate}
+ <div class="result-actions">${b('ホームへ','home','result-home')}${b('次の問題へ →','next','next-btn')}</div>
+ </div></aside>`;
+}
+function resetModal(){
+ if(!modal)return '';
+ const first=modal.step==='select';
+ return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+ <h2 id="modal-title">${first?'この問題をどうしますか？':modal.action==='restart'?'最初からやり直しますか？':'正解を表示して終わりますか？'}</h2>
+ <div class="modal-options">${first?
+  b('↻ 最初から','restart','modal-option')+b('◉ このゲームを諦める','abandon','modal-option secondary-option'):
+  b(modal.action==='restart'?'最初から':'正解を見る','confirm','modal-option primary-option')}
+ ${b('戻る','cancel','modal-cancel')}</div>
+ </section></div>`;
+}
+function draw(){
+ if(view==='home')return overview();
+ if(!game)return '';
+ if(!game.p)return `${headerInfo()}<section class="game-stage"><div class="puzzle-preparing" role="status">
+ <div class="preparing-symbol" aria-hidden="true">✦</div>
+ <h2>この難易度の問題は作成中です</h2>
+ <p>ほかの難易度は、いつもどおり遊べます。</p>
+ ${b('ホームへ','home','preparing-home')}
+ </div></section>`;
+ const board=game.k==='sudoku'?sudokuBoard():game.k==='nono'?nonoBoard():crosswordBoard();
+ return `${headerInfo()}<div class="game-stage">${board}</div>${resultPanel()}${resetModal()}`;
+}
+function render(){
+ document.body.classList.toggle('is-playing',view==='play');
+ document.body.dataset.theme=game?.k||'home';
+ root.innerHTML=view==='home'?overview():draw();
+ actionFooter();
+ if(restoreFocus){
+  const x=restoreFocus;restoreFocus=null;
+  const el=[...root.querySelectorAll('[data-a]')].find(el=>el.dataset.a===x);
+  if(el)el.focus({preventScroll:true});
+ }
+}
+function randomPlay(){
+ const options=Object.keys(catalog).flatMap(k=>playableLevels(k).map(l=>({k,l})));
+ if(!options.length){const k=Object.keys(catalog)[0];if(k)begin(k,levelOf(k));return;}
+ const pending=options.filter(({k,l})=>{
+  const s=state.slots[keyOf(k,l)];
+  return s&&!s.finished&&(s.data!==null&&s.data!==undefined||s.notes?.some(Boolean));
+ });
+ const pool=pending.length?pending:options,choice=pool[Math.floor(Math.random()*pool.length)];
+ begin(choice.k,choice.l);
+}
+function action(action){
+ const [name,arg]=action.split(':');
+ if(name==='home'){navigate('home');return;}
+ if(name==='random'&&view==='home'){randomPlay();return;}
+ if(name==='open'&&catalog[arg]){begin(arg,levelOf(arg));return;}
+ if(name==='cancel'||name==='reset'||name==='restart'||name==='abandon'||name==='confirm'){handleModal(name);return;}
+ if(view!=='play'||!game)return;
+ if(name==='next'){if(game.s.finished)next();return;}
+ if(name==='rate'&&game.s.finished==='solved'&&['easy','normal','hard'].includes(arg)){
+  state.feedback[game.k+':'+game.l+':'+game.s.serial]=arg;
+  const last=recordPlay('cleared');if(last)last.difficultyRating=arg;
+  persist();render();return;
+ }
+ if(name==='level'){
+  const n=Number(arg);if(Number.isInteger(n)&&n>=0&&n<unlocked(game.k)&&n!==game.l)begin(game.k,n);return;
+ }
+ if(!game.p||game.s.finished)return;
+ if(name==='undo'){undo();return;}
+ if(name==='redo'){redo();return;}
+ if(name==='hint'){hint();return;}
+ if(name==='ink'){game.ink=Number(arg);render();return;}
+ if(name==='word'){
+  game.word=Number(arg);game.selected=game.p.words[game.word].cells.find(i=>!values()[i])??game.p.words[game.word].cells[0];
+  game.hintText='';render();return;
+ }
+ if(name==='cell'){
+  const i=Number(arg);
+  if(game.k==='nono'){updateCell(i,values()[i]===game.ink?0:game.ink);return;}
+  select(i);return;
+ }
+ if(name==='key'){
+  if(game.k==='nono')return;
+  updateCell(game.selected,game.k==='sudoku'?Number(arg):arg==='0'?0:arg);
+  return;
+ }
+ if(name==='note'){updateCell(game.selected,Number(arg),{note:true});}
+}
+// 複数マスを指でなぞる操作：盤面の中だけをスクロール禁止し、1ストロークを1回の取り消し単位にする。
+let paintEndedAt=0;
+function paintIndex(i){
+ if(!stroke||stroke.visited.has(i))return;
+ const {p,s}=game,now=values();
+ if(i<0||i>=p.solution.length||p.solution[i]===null)return;
+ stroke.visited.add(i);
+ if(now[i]===stroke.value)return;
+ if(!s.data)s.data=[...now];
+ s.data[i]=stroke.value;
+ stroke.changed=true;
+ const cell=root.querySelector(`.nono-cell[data-i="${i}"]`);
+ if(cell){
+  cell.classList.toggle('painted',stroke.value===1);
+  cell.classList.toggle('crossed',stroke.value===2);
+  cell.textContent=stroke.value===2?'×':'';
+ }
+}
+function paintBetween(i,j){
+ const w=game.p.width||game.p.n;
+ const r1=Math.floor(i/w),c1=i%w,r2=Math.floor(j/w),c2=j%w;
+ const steps=Math.max(Math.abs(r2-r1),Math.abs(c2-c1));
+ if(!steps){paintIndex(j);return;}
+ for(let t=1;t<=steps;t++){
+  const row=Math.round(r1+(r2-r1)*t/steps),col=Math.round(c1+(c2-c1)*t/steps);
+  paintIndex(row*w+col);
+ }
+}
+function paintBegin(e){
+ if(view!=='play'||game?.k!=='nono'||game.s.finished||stroke||e.isPrimary===false)return;
+ const cell=e.target.closest('.nono-cell');
+ const board=cell?.closest('.nono-grid');if(!board)return;
+ if(e.button!==0&&e.pointerType==='mouse')return;
+ e.preventDefault();
+ const i=Number(cell.dataset.i),a=values(),v=a[i];
+ stroke={pointerId:e.pointerId,board,before:snapshot(),visited:new Set(),changed:false,value:v===game.ink?0:game.ink,last:i};
+ try{board.setPointerCapture(e.pointerId)}catch{}
+ paintIndex(i);
+}
+function paintMove(e){
+ if(!stroke||e.pointerId!==stroke.pointerId)return;
+ e.preventDefault();
+ const target=document.elementFromPoint(e.clientX,e.clientY);
+ const cell=target?.closest('.nono-cell');
+ if(!cell||!stroke.board.contains(cell))return;
+ const i=Number(cell.dataset.i);
+ paintBetween(stroke.last,i);stroke.last=i;
+}
+function paintFinish(e){
+ if(!stroke||e.pointerId!==stroke.pointerId)return;
+ e.preventDefault();const ended=stroke;stroke=null;paintEndedAt=Date.now();
+ if(ended.changed){
+  savedMove(ended.before,snapshot());activity(ended.before.data===null);
+  if(finishCheck())return;
+  persist();
+ }
+ render();
+}
+let dragResult=null;
+function resultPointerDown(e){
+ if(view!=='play'||!game?.s.finished||e.target.closest('.collapse-result'))return;
+ const handle=e.target.closest('#result-drag');
+ if(!handle)return;
+ e.preventDefault();
+ const panel=root.querySelector('#result-panel'),r=panel.getBoundingClientRect();
+ dragResult={id:e.pointerId,panel,dx:e.clientX-r.left,dy:e.clientY-r.top};
+ try{handle.setPointerCapture(e.pointerId)}catch{}
+}
+function resultPointerMove(e){
+ if(!dragResult||e.pointerId!==dragResult.id)return;
+ e.preventDefault();
+ const {panel,dx,dy}=dragResult;
+ const x=Math.max(8,Math.min(window.innerWidth-panel.offsetWidth-8,e.clientX-dx));
+ const y=Math.max(68,Math.min(window.innerHeight-panel.offsetHeight-100,e.clientY-dy));
+ panel.style.left=x+'px';panel.style.top=y+'px';panel.style.right='auto';panel.style.bottom='auto';panel.style.transform='none';
+ game.panelPos={x,y};
+}
+function resultPointerUp(e){if(dragResult?.id===e.pointerId)dragResult=null;}
+root.addEventListener('pointerdown',e=>{paintBegin(e);resultPointerDown(e);});
+root.addEventListener('pointermove',paintMove);
+root.addEventListener('pointerup',paintFinish);
+root.addEventListener('pointercancel',paintFinish);
+window.addEventListener('pointermove',resultPointerMove);
+window.addEventListener('pointerup',resultPointerUp);
+window.addEventListener('pointercancel',resultPointerUp);
+root.addEventListener('click',e=>{
+ const button=e.target.closest('button[data-a]');if(!button)return;
+ if(game?.k==='nono'&&button.dataset.a.startsWith('cell:')&&e.detail>0&&Date.now()-paintEndedAt<750)return;
+ restoreFocus=button.dataset.a;
+ action(button.dataset.a);
+});
+footer.addEventListener('click',e=>{const button=e.target.closest('button[data-a]');if(button)action(button.dataset.a);});
+headerHome.addEventListener('click',()=>navigate('home'));
+document.querySelector('#reload').addEventListener('click',()=>window.location.reload());
+document.addEventListener('keydown',e=>{
+ if(view!=='play'||game?.k!=='sudoku'||game.s.finished||e.altKey||e.metaKey||e.ctrlKey||e.target.matches('input,textarea,select'))return;
+ if(/^[1-9]$/.test(e.key)){e.preventDefault();action((e.shiftKey?'note:':'key:')+e.key);}
+ else if(['Backspace','Delete','0'].includes(e.key)){e.preventDefault();action('key:0');}
+});
+function suspend(){if(view==='play'&&session?.touched){pause();session={touched:false,last:null};}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
+window.addEventListener('pagehide',suspend);
+render();
