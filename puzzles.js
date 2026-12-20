@@ -404,17 +404,20 @@ const crossDefs=[
  ['夏のひと休み',[['たて',0,2,'かきごおり','削った氷にシロップをかけた夏のおやつ。'],['よこ',0,1,'みかん','こたつのお供でおなじみの、皮をむいて食べる果物。'],['よこ',2,1,'こごみ','先端がくるりと巻いた、クサソテツの若芽。'],['よこ',4,1,'くりすます','12月25日。ツリーを飾る行事。']]],
  ['冬の贈りもの',[['たて',0,2,'ゆきだるま','雪玉を重ねてつくる冬の人形。'],['よこ',0,1,'おゆ','水を沸かして温めたもの。「お」から。'],['よこ',2,1,'えだまめ','さやのまま塩ゆでにする未熟な大豆。'],['よこ',4,1,'あまざけ','米こうじなどからつくる甘い飲み物。']]]
 ];
-function crossword([title,defs],idx){
- const n=6,solution=Array(n*n).fill(null);
+function crossword([title,defs,shape],idx){
+ // Existing questions remain 6 columns × 5 rows; future sets may specify 7 × 9.
+ const n=shape?.columns??6,rows=shape?.rows??5;
+ if(!Number.isInteger(n)||!Number.isInteger(rows)||n<4||n>9||rows<4||rows>9)throw Error(title+' invalid size');
+ const solution=Array(n*rows).fill(null);
  const words=defs.map(([dir,r,c,answer,clue],j)=>{
   const cells=[...answer].map((s,i)=>{
    const k=dir==='たて'?(r+i)*n+c:r*n+c+i;
-   if(c+i>=n&&dir==='よこ'||k>=n*n||solution[k]&&solution[k]!==s)throw Error(title+' '+answer+' invalid crossing');
+   if(c+i>=n&&dir==='よこ'||k>=n*rows||solution[k]&&solution[k]!==s)throw Error(title+' '+answer+' invalid crossing');
    solution[k]=s;return k;
   });return {dir,answer,clue,cells,label:dir+(dir==='たて'?' 1':' '+(j+1))};
  });
  const tray=[...new Set(words.map(w=>w.answer).join('')+(idx%2?'んしとけんあへむた':''))].sort((a,b)=>a.localeCompare(b,'ja'));
- return {title,n,rows:5,solution,words,tray};
+ return {title,n,rows,solution,words,tray};
 }
 const moreCrossDefs=[
  [
@@ -1296,6 +1299,6 @@ const catalog={
  },count:l=>crossForLevel(l).length}
 };
 function solved(p,a,k){return p.solution.every((v,i)=>v===null|| (k==='nono'?Number(a[i]===1)===v:v===a[i]));}
-const api={range,sudoku,sudokuCount,nonoCount,solved,picBank,crossBank,catalog};
+const api={range,sudoku,sudokuCount,nonoCount,solved,picBank,crossBank,catalog,crossword};
 if(typeof module!=='undefined')module.exports=api;else window.Puzzles=api;
 })();
