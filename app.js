@@ -491,10 +491,10 @@ function linkLines(p,paths){
 }
 function linkBoard(){
  const {p,s}=game,n=p.n,review=!!s.finished,paths=review?p.solution:values();
- return `<section class="link-area"><div class="link-guide">同じ数字を線で結び、すべてのマスを使います。</div><svg class="link-board" viewBox="0 0 ${n} ${n}" role="img" aria-label="ナンバーリンクの盤面 ${n}×${n}">
+ return `<section class="link-area"><svg class="link-board" viewBox="0 0 ${n} ${n}" role="img" aria-label="ナンバーリンクの盤面 ${n}×${n}">
  <rect width="${n}" height="${n}" fill="#fffefa"/>${range(n-1).map(i=>`<path d="M${i+1} 0V${n} M0 ${i+1}H${n}" stroke="#d9d3de" stroke-width=".022"/>`).join('')}
  <g class="link-lines">${linkLines(p,paths)}</g>
- ${p.ends.map((ends,k)=>ends.map(i=>`<g><circle cx="${i%n+.5}" cy="${Math.floor(i/n)+.5}" r=".34" fill="${linkColors[k]}"/><text x="${i%n+.5}" y="${Math.floor(i/n)+.51}" text-anchor="middle" dominant-baseline="central" font-size=".44" font-weight="800" fill="white">${k+1}</text></g>`).join('')).join('')}
+ ${p.ends.map((ends,k)=>ends.map(i=>`<g><circle cx="${i%n+.5}" cy="${Math.floor(i/n)+.5}" r=".34" fill="${linkColors[k]}"/><text x="${i%n+.5}" y="${Math.floor(i/n)+.66}" text-anchor="middle" dominant-baseline="alphabetic" font-family="Arial, sans-serif" font-size=".44" font-weight="700" fill="white">${k+1}</text></g>`).join('')).join('')}
  </svg><div class="link-progress" role="status">${paths.filter((_,k)=>linkComplete(p,paths,k)).length} / ${p.ends.length} 本　・　${new Set(paths.flat()).size} / ${n*n} マス</div></section>`;
 }
 function linkPaint(){
