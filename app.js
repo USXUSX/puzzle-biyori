@@ -221,7 +221,7 @@ function changed(){
  return !!s.notes.some(Boolean)||!!s.data?.some((v,i)=>v!==(k==='sudoku'?p.givens[i]:0));
 }
 function restart(){
- const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.finished=null;s.ms=0;s.playKey=null;
+ const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};s.finished=null;s.ms=0;s.playKey=null;
  game.hintText='';game.hintMark=-1;game.highlightDigit=0;game.kanaTarget=null;game.linkSelected=null;
  game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:0;
  session={touched:false,last:null};persist();render();
@@ -232,7 +232,7 @@ function abandon(){
 function next(){
  const {k,l,s}=game;
  if(k==='nono'){const done=((state.nonoDone??={})[l]??=[]);if(!done.includes(s.serial))done.push(s.serial);delete state.slots[keyOf(k,l)];persist();begin(k,l);return;}
- s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.finished=null;s.ms=0;s.playKey=null;
+ s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};s.finished=null;s.ms=0;s.playKey=null;
  persist();begin(k,l);
 }
 function select(i){
@@ -290,35 +290,33 @@ function nextNonogramHint(){
  const empty=range(a.length).find(i=>!a[i]);
  return empty===undefined?null:[empty,p.solution[empty]===1?1:2];
 }
-const extraClues={
- 'さくらもち':'春になると和菓子屋で見かけます。','あさひ':'一日の始まりの光。','そらまめ':'空に向かってさやが伸びます。',
- 'はちみつ':'パンにつけてもおいしい甘味。','ひなまつり':'桃の節句の別名。','あひる':'白い羽と平たいくちばし。',
- 'こまつな':'おひたしにも使う葉野菜。','きりん':'長い首で高い葉を食べます。',
- 'こいのぼり':'空を泳ぐ魚の飾り。','たこやき':'丸い鉄板で焼く粉もの。','きのこ':'秋に山で探すことも。','みりん':'甘みのある和食の調味料。',
- 'あまのがわ':'夜空を横切る光の川。','こあら':'木の上で長く眠る動物。','みのむし':'木の枝からぶら下がる小さな袋。','かわら':'日本家屋の屋根の材料。',
- 'かきごおり':'冷たい氷のお菓子。','みかん':'冬に食べたくなる柑橘。','こごみ':'春の山菜の一種。','くりすます':'冬の贈り物の季節。',
- 'ゆきだるま':'にんじんの鼻が似合います。','おゆ':'お茶を入れる前に沸かすもの。','えだまめ':'夏のおつまみの定番。','あまざけ':'ひな祭りや冬の飲み物。'
-};
 function hint(){
- if(!game||game.k==='sudoku'||game.s.finished)return;
- const s=game.s;if(s.hintsUsed>=hintLimit(game.l))return;
+ if(!game||!game.p||game.k==='sudoku'||game.s.finished)return;
+ const s=game.s;
+ if(game.k==='cross'){
+  const w=game.p.words[game.word];s.crossHintSeen??={};
+  if(!s.crossHintSeen[game.word]){
+   s.crossHintSeen[game.word]=true;game.hintText='';activity(s.data===null);persist();render();return;
+  }
+  if(wordCorrect(w,values(),game.p)){render();return;}
+  if(s.hintsUsed>=hintLimit(game.l)){game.hintText='答えの表示回数は残っていません。';render();return;}
+  modal={step:'cross-answer',word:game.word};render();return;
+ }
+ if(s.hintsUsed>=hintLimit(game.l))return;
  if(game.k==='link'){linkHint();return;}
  if(game.k==='nono'){
   const move=nextNonogramHint();if(!move)return;
   s.hintsUsed++;game.hintMark=move[0];recordPlay();
   updateCell(move[0],move[1]);return;
  }
- const w=game.p.words[game.word],stage=s.hintStage[game.word]||0;
- if(stage>=3){game.hintText='別のヒントを選んでください。';render();return;}
- s.hintStage[game.word]=stage+1;s.hintsUsed++;recordPlay();
- if(stage===0){
-  game.hintText=extraClues[w.answer]||'答えは'+w.cells.length+'文字です。';
-  persist();render();return;
- }
- const before=snapshot();if(!s.data)s.data=[...values()];
- if(stage===1){s.data[w.cells[0]]=game.p.solution[w.cells[0]];game.hintText='最初の一文字を入れました。';}
- else {for(const i of w.cells)s.data[i]=game.p.solution[i];game.hintText='この言葉の答えを入れました。';}
- savedMove(before,snapshot());activity(before.data===null);
+}
+function revealCrossAnswer(word){
+ if(!game||game.k!=='cross'||game.s.finished||!game.p||game.s.hintsUsed>=hintLimit(game.l)){render();return;}
+ const w=game.p.words[word];if(!w||wordCorrect(w,values(),game.p)){render();return;}
+ const s=game.s,before=snapshot();
+ if(!s.data)s.data=[...values()];
+ for(const i of w.cells)s.data[i]=game.p.solution[i];
+ s.hintsUsed++;game.hintText='';savedMove(before,snapshot());activity(before.data===null);
  if(finishCheck())return;
  persist();render();
 }
@@ -378,7 +376,7 @@ function actionFooter(){
  }
  const locked=!!game.s.finished,preparing=!game.p;
  const hintControl=game.k==='sudoku'?'<span class="footer-slot" aria-hidden="true"></span>':
-  iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||game.s.hintsUsed>=hintLimit(game.l),count:hintLimit(game.l)-game.s.hintsUsed});
+  iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
  footer.innerHTML=`<div class="bottom-actions">
  ${iconBtn('home','home','メニューへ')}
  ${iconBtn('undo','undo','戻す',{disabled:locked||preparing||!game.s.moves.length})}
@@ -461,7 +459,7 @@ function crosswordBoard(){
  const puzzle=`<div class="cross-board" style="--cross-columns:${p.n};--cross-rows:${p.rows}" role="group" aria-label="クロスワード盤面">${cells}</div>`;
  const all=p.words.map((w,i)=>({w,i,correct:wordCorrect(w,a,p)}));
  const done=all.filter(({correct})=>correct);
- const row=({w,i,correct})=>b(`<span class="clue-label">${safe(w.label)}</span><span class="clue-text">${safe(w.clue)}</span>${correct?'<span class="solved-check" aria-label="正解">✓</span>':''}`,
+ const row=({w,i,correct})=>b(`<span class="clue-label">${safe(w.label)}</span><span class="clue-text">${safe(w.clue)}${!review&&!correct&&i===game.word&&s.crossHintSeen?.[i]?`<span class="alternate-clue" role="status">別のヒント：${safe(w.alternate)}</span>`:''}</span>${correct?'<span class="solved-check" aria-label="正解">✓</span>':''}`,
   'word:'+i,'clue-row'+(i===game.word?' current':'')+(correct?' is-solved':''),
   `aria-pressed="${i===game.word}" ${review?'disabled':''}`);
  const group=(dir,label)=>`<section class="clue-group" aria-label="${label}"><h2>${label}</h2><div class="clue-list">${all.filter(({w})=>w.dir===dir).map(row).join('')||'<p class="clue-empty">問題なし</p>'}</div></section>`;
@@ -575,6 +573,7 @@ function resultPanel(){
 }
 function resetModal(){
  if(!modal)return '';
+ if(modal.step==='cross-answer')return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title"><h2 id="modal-title">答えを表示しますか？</h2><p>ヒントを1回使います。</p><div class="modal-options">${b('はい','cross-answer-yes','modal-option primary-option')}${b('いいえ','cross-answer-no','modal-option secondary-option')}</div></section></div>`;
  const first=modal.step==='select';
  return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
  <h2 id="modal-title">${first?'この問題をどうしますか？':modal.action==='restart'?'最初からやり直しますか？':'正解を表示して終わりますか？'}</h2>
@@ -676,6 +675,11 @@ function randomPlay(){
 }
 function action(action){
  const [name,arg]=action.split(':');
+ if(modal?.step==='cross-answer'){
+  if(name==='cross-answer-yes'){const word=modal.word;modal=null;revealCrossAnswer(word);}
+  else if(name==='cross-answer-no'||name==='cancel'){modal=null;render();}
+  return;
+ }
  if(view==='home'&&modal?.step?.startsWith('record-')){
   if(modal.step==='record-sending')return;
   if(name==='record-yes'){void sendPlayRecords();return;}
