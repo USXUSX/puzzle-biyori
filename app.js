@@ -299,6 +299,16 @@ function hint(){
    s.crossHintSeen[game.word]=true;game.hintText='';activity(s.data===null);persist();render();return;
   }
   if(wordCorrect(w,values(),game.p)){render();return;}
+  if(s.crossHintSeen[game.word]!==2){
+   // Reveal exactly one still-incorrect cell, even if it is not the first letter.
+   const a=values(),i=w.cells.find(i=>a[i]!==game.p.solution[i]),before=snapshot();
+   s.crossHintSeen[game.word]=2;
+   if(!s.data)s.data=[...a];
+   s.data[i]=game.p.solution[i];game.hintText='一文字を入れました。';
+   savedMove(before,snapshot());activity(before.data===null);
+   if(finishCheck())return;
+   persist();render();return;
+  }
   if(s.hintsUsed>=hintLimit(game.l)){game.hintText='答えの表示回数は残っていません。';render();return;}
   modal={step:'cross-answer',word:game.word};render();return;
  }
@@ -558,8 +568,6 @@ function linkHint(){
 function resultPanel(){
  const s=game.s;if(!s.finished)return '';
  const win=s.finished==='solved',k=game.k;
- const feedback=state.feedback[k+':'+game.l+':'+s.serial];
- const rate=win?`<div class="difficulty-answer" aria-label="難易度の感想">${[['easy','簡単'],['normal','普通'],['hard','難しい']].map(([id,label])=>b(label,'rate:'+id,'rating-choice'+(feedback===id?' chosen':''),`aria-pressed="${feedback===id}"`)).join('')}</div>`:'';
  const alert=win&&game.unlockNew?`<div class="unlock-line">✦ 難易度 ${game.unlockNew} が開放されました</div>`:'';
  const pictureName=k==='nono'?`<p class="completed-picture-name">${safe(game.p.displayTitle||game.p.title)}</p>`:'';
  return `<aside class="result-panel" id="result-panel" ${game.panelPos?`style="left:${game.panelPos.x}px;top:${game.panelPos.y}px;right:auto;bottom:auto;transform:none"`:''} aria-label="${win?'クリア結果':'正解の確認'}">
@@ -567,7 +575,6 @@ function resultPanel(){
  <div class="result-body">
  ${alert}
  ${pictureName}
- ${rate}
  <div class="result-actions">${b('ホームへ','home','result-home')}${b('次の問題へ →','next','next-btn')}</div>
  </div></aside>`;
 }
@@ -611,7 +618,7 @@ async function sendPlayRecords(code){
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
   let response;
   try{
-   response=await fetch(RECORD_RECEIVER,{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify({deviceId,records:state.playRecords}),signal:controller.signal});
+   response=await fetch(RECORD_RECEIVER,{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify({deviceId,records:state.playRecords.map(({difficultyRating,...record})=>record)}),signal:controller.signal});
   }finally{clearTimeout(timeout);}
   if(response.status===401){storage.removeItem(RECORD_CODE_KEY);throw Error('code');}
   if(!response.ok||!(await response.json()).ok)throw Error('send');
@@ -707,11 +714,6 @@ function action(action){
  if(name==='cancel'||name==='reset'||name==='restart'||name==='abandon'||name==='confirm'){handleModal(name);return;}
  if(view!=='play'||!game)return;
  if(name==='next'){if(game.s.finished)next();return;}
- if(name==='rate'&&game.s.finished==='solved'&&['easy','normal','hard'].includes(arg)){
-  state.feedback[game.k+':'+game.l+':'+game.s.serial]=arg;
-  const last=recordPlay('cleared');if(last)last.difficultyRating=arg;
-  persist();render();return;
- }
  if(name==='level'){
   const n=Number(arg);if(Number.isInteger(n)&&n>=0&&n<unlocked(game.k)&&n!==game.l)begin(game.k,n);return;
  }
