@@ -198,7 +198,14 @@ function updateCell(i,v,{note=false}={}){
   if(old===v&&!mask)return;
   if(!s.data)s.data=[...a];
   s.data[i]=v;
-  if(k==='sudoku')s.notes[i]=0;
+  if(k==='sudoku'){
+   s.notes[i]=0;
+   // Remove only this digit from peers; retain other candidates and the undo snapshot.
+   if(v&&!sudokuConflict(s.data,i)){
+    const bit=1<<(v-1);
+    for(const j of range(81))if(j!==i&&!s.data[j]&&(s.notes[j]&bit)&&sudokuPeer(i,j))s.notes[j]&=~bit;
+   }
+  }
  }
  activity(before.data===null);
  savedMove(before,snapshot());
@@ -245,7 +252,7 @@ function changed(){
 }
 function restart(){
  const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};s.finished=null;s.ms=0;s.playKey=null;
- game.hintText='';game.hintMark=-1;game.highlightDigit=0;game.kanaTarget=null;game.linkSelected=null;
+ game.hintText='';game.hintMark=-1;game.highlightDigit=0;game.kanaTarget=null;game.linkSelected=null;game.nonoFocus=-1;
  game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:0;
  session={touched:false,last:null};persist();render();
 }
@@ -273,11 +280,13 @@ function select(i){
  }
  game.selected=i;render();
 }
+function sudokuPeer(i,j){
+ const r=Math.floor(i/9),c=i%9,rr=Math.floor(j/9),cc=j%9;
+ return r===rr||c===cc||(Math.floor(r/3)===Math.floor(rr/3)&&Math.floor(c/3)===Math.floor(cc/3));
+}
 function sudokuConflict(a,i){
  const v=a[i];if(!v)return false;
- const r=Math.floor(i/9),c=i%9,br=Math.floor(r/3),bc=Math.floor(c/3);
- return range(81).some(j=>j!==i&&a[j]===v&&(Math.floor(j/9)===r||j%9===c||
-  (Math.floor(Math.floor(j/9)/3)===br&&Math.floor((j%9)/3)===bc)));
+ return range(81).some(j=>j!==i&&a[j]===v&&sudokuPeer(i,j));
 }
 
 // 「確定しているマス」からヒントを選ぶための、行・列候補照合
@@ -339,7 +348,7 @@ function hint(){
  if(game.k==='link'){linkHint();return;}
  if(game.k==='nono'){
   const move=nextNonogramHint();if(!move)return;
-  s.hintsUsed++;game.hintMark=move[0];recordPlay();
+  s.hintsUsed++;game.hintMark=move[0];game.nonoFocus=move[0];recordPlay();
   updateCell(move[0],move[1]);return;
  }
 }
@@ -433,13 +442,34 @@ function sudokuBoard(){
   return b(contents,'cell:'+i,classes,`aria-label="${Math.floor(i/9)+1}行${i%9+1}列 ${digit||'空欄'}${orig?'固定':notes?'メモあり':''}" ${review?'disabled':''}`);
  }).join('')}</div>`;
  if(review)return `<section class="board-wrap sudoku-alone">${board}</section>`;
- const memoKeys=range(9).map(j=>b(`<span class="nine-key">${range(9).map(q=>`<span>${q===j?j+1:''}</span>`).join('')}</span>`,'note:'+(j+1),'number-key memo-key',`aria-label="メモ ${j+1}"`)).join('');
- const numberKeys=range(9).map(j=>b(j+1,'key:'+(j+1),'number-key normal-key',`aria-label="数字 ${j+1}"`)).join('');
+ const placed=Array(10).fill(0);
+ for(const v of a)if(v)placed[v]++;
+ const usedClass=j=>placed[j+1]>=9?' digit-placed':'';
+ const memoKeys=range(9).map(j=>b(`<span class="nine-key">${range(9).map(q=>`<span>${q===j?j+1:''}</span>`).join('')}</span>`,'note:'+(j+1),'number-key memo-key'+usedClass(j),`aria-label="メモ ${j+1}"`)).join('');
+ const numberKeys=range(9).map(j=>b(j+1,'key:'+(j+1),'number-key normal-key'+usedClass(j),`aria-label="数字 ${j+1}"`)).join('');
  return `<div class="sudoku-area"><section class="board-wrap">${board}</section>
  <section class="input-dock" aria-label="数字とメモの入力">
  <div class="number-pad" aria-label="メモ入力">${memoKeys}</div>
  <div class="eraser-wrap">${b('<span class="erase-mark" aria-hidden="true">✕</span>','key:0','erase-button', 'aria-label="消す" title="消す"')}</div>
  <div class="number-pad" aria-label="数字入力">${numberKeys}</div></section></div>`;
+}
+function refreshNonoGuides(){
+ if(game?.k!=='nono'||!game.p||game.s.finished)return;
+ const p=game.p,w=p.width||p.n,h=p.height||p.n,a=values(),i=game.nonoFocus??-1;
+ const row=i<0?-1:Math.floor(i/w),col=i<0?-1:i%w;
+ const matches=(cells,clue)=>String(lineRuns(cells.map(v=>v===1)))===String(clue);
+ root.querySelectorAll('.row-clue').forEach((el,r)=>{
+  el.classList.toggle('clue-met',matches(a.slice(r*w,r*w+w),p.rows[r]));
+  el.classList.toggle('line-focus',r===row);
+ });
+ root.querySelectorAll('.column-clue').forEach((el,c)=>{
+  el.classList.toggle('clue-met',matches(range(h).map(r=>a[r*w+c]),p.cols[c]));
+  el.classList.toggle('line-focus',c===col);
+ });
+ root.querySelectorAll('.nono-cell').forEach(el=>{
+  const j=Number(el.dataset.i);
+  el.classList.toggle('line-focus',Math.floor(j/w)===row||j%w===col);
+ });
 }
 function nonoBoard(){
  const p=game.p,s=game.s,w=p.width||p.n,h=p.height||p.n,a=values(),review=!!s.finished;
@@ -687,6 +717,7 @@ function render(){
  document.body.dataset.theme=game?.k||'home';
  root.innerHTML=view==='home'?overview()+dataClearModal()+updateModal():draw();
  actionFooter();
+ refreshNonoGuides();
  adjustClueOverflow();
  if(restoreFocus){
   const x=restoreFocus;restoreFocus=null;
@@ -760,7 +791,7 @@ function action(action){
  }
  if(name==='cell'){
   const i=Number(arg);
-  if(game.k==='nono'){updateCell(i,values()[i]===game.ink?0:game.ink);return;}
+  if(game.k==='nono'){game.nonoFocus=i;updateCell(i,values()[i]===game.ink?0:game.ink);return;}
   select(i);return;
  }
  if(name==='kana-transform'&&game.k==='cross'&&kanaCycles[arg]){
@@ -816,7 +847,7 @@ function paintBegin(e){
  const i=Number(cell.dataset.i),a=values(),v=a[i];
  stroke={pointerId:e.pointerId,board,before:snapshot(),visited:new Set(),changed:false,value:v===game.ink?0:game.ink,last:i};
  try{board.setPointerCapture(e.pointerId)}catch{}
- paintIndex(i);
+ paintIndex(i);game.nonoFocus=i;refreshNonoGuides();
 }
 function paintMove(e){
  if(!stroke||e.pointerId!==stroke.pointerId)return;
@@ -825,7 +856,8 @@ function paintMove(e){
  const cell=target?.closest('.nono-cell');
  if(!cell||!stroke.board.contains(cell))return;
  const i=Number(cell.dataset.i);
- paintBetween(stroke.last,i);stroke.last=i;
+ if(i===stroke.last)return;
+ paintBetween(stroke.last,i);stroke.last=i;game.nonoFocus=i;refreshNonoGuides();
 }
 function paintFinish(e){
  if(!stroke||e.pointerId!==stroke.pointerId)return;
