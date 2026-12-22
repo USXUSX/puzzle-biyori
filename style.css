@@ -1113,3 +1113,12 @@ body.is-playing .level-choice.locked{opacity:.65}
  body.is-playing .two-level-rows .level-choice{height:22px;font-size:17px}
  body.is-playing .two-level-rows .level-choices{row-gap:1px}
 }
+
+/* Quiet input assistance; preserve every button and grid dimension. */
+body[data-theme="sudoku"] .number-key.digit-placed{color:#a1aaa4;background:#f0f2ee;border-color:#dfe4dc}
+body[data-theme="nono"] .row-clue.line-focus,
+body[data-theme="nono"] .column-clue.line-focus{background:#ead0c9}
+body[data-theme="nono"] .row-clue.clue-met,
+body[data-theme="nono"] .column-clue.clue-met{color:#a69a95}
+body[data-theme="nono"] .nono-cell.line-focus:not(.painted){background:#f8ebe4}
+body[data-theme="nono"] .nono-cell.crossed.line-focus{background:#f4e2d6}
