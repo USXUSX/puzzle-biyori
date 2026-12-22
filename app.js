@@ -56,7 +56,21 @@ const keyOf=(k,l)=>k+':'+l;
 const clears=k=>state.gameStats[k]?.clears||0;
 const levelCap=k=>k==='link'?5:10;
 const unlockBase=k=>k==='link'?1:state.unlockBase;
-const unlocked=k=>Math.min(levelCap(k),unlockBase(k)+Math.floor(clears(k)/10));
+// Adopt the graduated schedule without relocking existing players.
+if(!state.unlockSchedule){
+ state.unlockSchedule=Object.fromEntries(Object.keys(catalog).map(k=>{
+  const n=clears(k),level=Math.min(levelCap(k),unlockBase(k)+Math.floor(n/10));
+  return [k,{level,at:n-n%10}];
+ }));
+ persist();
+}
+function unlockProgress(k){
+ const cap=levelCap(k),n=clears(k),anchor=state.unlockSchedule?.[k]??{level:unlockBase(k),at:0};
+ let level=Math.min(cap,Math.max(1,anchor.level)),at=anchor.at;
+ while(level<cap&&n>=at+level*10){at+=level*10;level++;}
+ return {level,progress:Math.max(0,n-at),need:level*10};
+}
+const unlocked=k=>unlockProgress(k).level;
 const levelOf=k=>Math.min(Math.max(0,state.levels[k]??0),unlocked(k)-1);
 const available=(k,l,serial)=>Number.isInteger(l)&&serial>=0&&serial<catalog[k].count(l);
 const firstNono=l=>{const skip=new Set(state.nonoDone?.[l]||[]);return range(catalog.nono.count(l)).find(i=>!skip.has(i))??catalog.nono.count(l);};
@@ -166,8 +180,9 @@ function finishCheck(){
  if(!s.data||!solved(p,s.data,k))return false;
  s.finished='solved';
  state.gameStats[k]??={clears:0};
+ const levelBefore=unlocked(k);
  state.gameStats[k].clears++;
- if(clears(k)%10===0&&unlockBase(k)+Math.floor(clears(k)/10)<=levelCap(k))game.unlockNew=unlocked(k);
+ if(unlocked(k)>levelBefore)game.unlockNew=unlocked(k);
  S.activity(state,'clear',k,Date.now(),s.ms);
  recordPlay('cleared');persist();render();return true;
 }
@@ -361,7 +376,7 @@ function cellPaint(p,i){
  const w=p.width||p.n,row=Math.floor(i/w);
  return palette[Math.min(palette.length-1,Math.floor(row/Math.max(1,(p.height||p.n)/palette.length)))];
 }
-const barProgress=k=>`<span class="progress-line"><span style="width:${clears(k)%10*10}%"></span></span>`;
+const barProgress=k=>{const q=unlockProgress(k);return `<span class="progress-line"><span style="width:${Math.min(100,q.progress/q.need*100)}%"></span></span>`;};
 function overview(){
  return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).map(p=>
  `<button type="button" class="game-card ${p.theme}" data-a="open:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回">
@@ -381,7 +396,7 @@ function headerInfo(){
  return `<section class="game-mast">
  <div class="mast-identity"><div class="game-heading">
  <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(game.p?.theme||'ことば')}</span><h1>${catalog[k].name}</h1></div>
- <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+clears(k)%10+' / 10</span>'+barProgress(k)}</div>
+ <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+unlockProgress(k).progress+' / '+unlockProgress(k).need+'</span>'+barProgress(k)}</div>
  </div></div>
  <div class="levels-panel${cap===10?' two-level-rows':''}"><div class="difficulty-caption">難易度${states.some(x=>x.empty)?'<span class="level-empty-guide">− 問題なし</span>':''}</div><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
  </section>`;
@@ -712,7 +727,7 @@ function action(action){
   modal={step:'data-reset-final'};render();return;
  }
  if(view==='home'&&name==='data-reset-confirm'&&modal?.step==='data-reset-final'){
-  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2,unlockBase:1};
+  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2,unlockBase:1,unlockSchedule:{}};
   if(!repo.write(blank)){modal=null;render();return;}
   for(const key of Object.keys(state))delete state[key];
   Object.assign(state,blank);
