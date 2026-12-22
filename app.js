@@ -54,14 +54,22 @@ const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const b=(label,action,cls='',attr='')=>`<button type="button" class="${cls}" data-a="${action}" ${attr}>${label}</button>`;
 const keyOf=(k,l)=>k+':'+l;
 const clears=k=>state.gameStats[k]?.clears||0;
-const levelCap=k=>k==='cross'?20:k==='link'?5:10;
+const levelCap=k=>k==='link'?5:10;
 const unlockBase=k=>k==='link'?1:state.unlockBase;
 const unlocked=k=>Math.min(levelCap(k),unlockBase(k)+Math.floor(clears(k)/10));
 const levelOf=k=>Math.min(Math.max(0,state.levels[k]??0),unlocked(k)-1);
 const available=(k,l,serial)=>Number.isInteger(l)&&serial>=0&&serial<catalog[k].count(l);
 const firstNono=l=>{const skip=new Set(state.nonoDone?.[l]||[]);return range(catalog.nono.count(l)).find(i=>!skip.has(i))??catalog.nono.count(l);};
 const peekSerial=(k,l)=>state.slots[keyOf(k,l)]?.serial??(k==='nono'?(state.nonoPending?.[l]?.[0]?.serial??firstNono(l)):0);
-const playableLevels=k=>range(unlocked(k)).filter(l=>available(k,l,peekSerial(k,l)));
+function hasUnanswered(k,l){
+ const s=state.slots[keyOf(k,l)];
+ if(!s?.finished)return available(k,l,peekSerial(k,l));
+ if(k!=='nono')return available(k,l,s.serial+1);
+ const done=new Set([...(state.nonoDone?.[l]||[]),s.serial]);
+ return (state.nonoPending?.[l]||[]).some(p=>available(k,l,p.serial)&&!done.has(p.serial))||
+  range(catalog.nono.count(l)).some(i=>!done.has(i));
+}
+const playableLevels=k=>range(unlocked(k)).filter(l=>hasUnanswered(k,l));
 const hintLimit=(l,k=game?.k)=>k==='cross'?5+2*l:3+l;
 function slot(k,l){
  const s=state.slots[keyOf(k,l)]??=(k==='nono'&&state.nonoPending?.[l]?.length?state.nonoPending[l].shift():{serial:k==='nono'?firstNono(l):0,data:null,moves:[],ms:0});
@@ -363,18 +371,19 @@ function overview(){
  </span></button>`).join('')}</section>`;
 }
 function headerInfo(){
- const k=game.k,l=game.l,levelNow=unlocked(k),start=k==='link'?1:Math.max(1,k!=='cross'?Math.min(6,levelNow-3):levelNow-3),levelButtons=range(5).map(j=>{
-  const n=start+j,locked=n>levelNow,selected=l===n-1;
-  return b(`<span>${n}</span>${locked?`<span class="lock-mini">${svg('lock',16)}</span>`:''}`,'level:'+(n-1),
-  'level-choice'+(locked?' locked':'')+(selected?' active':''),
-  `aria-label="難易度${n}${locked?' 未開放':''}" aria-pressed="${selected}" ${locked?'disabled':''}`);
+ const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
+ const levelButtons=states.map(({i,locked,empty})=>{
+  const n=i+1,selected=l===i;
+  return b(`<span>${n}</span>${locked?`<span class="lock-mini">${svg('lock',16)}</span>`:empty?'<span class="level-empty-mark" aria-hidden="true">−</span>':''}`,'level:'+i,
+  'level-choice'+(locked?' locked':empty?' exhausted':'')+(selected?' active':''),
+  `aria-label="難易度${n}${locked?' 未開放':empty?' 問題なし':''}" aria-pressed="${selected}" ${locked?'disabled':''}`);
  }).join('');
  return `<section class="game-mast">
  <div class="mast-identity"><div class="game-heading">
  <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(game.p?.theme||'ことば')}</span><h1>${catalog[k].name}</h1></div>
- <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${k!=='cross'&&levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+clears(k)%10+' / 10</span>'+barProgress(k)}</div>
+ <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+clears(k)%10+' / 10</span>'+barProgress(k)}</div>
  </div></div>
- <div class="levels-panel"><span class="difficulty-caption">難易度</span><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
+ <div class="levels-panel${cap===10?' two-level-rows':''}"><div class="difficulty-caption">難易度${states.some(x=>x.empty)?'<span class="level-empty-guide">− 問題なし</span>':''}</div><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
  </section>`;
 }
 function actionFooter(){
@@ -385,7 +394,7 @@ function actionFooter(){
   return;
  }
  const locked=!!game.s.finished,preparing=!game.p;
- const hintControl=game.k==='sudoku'?'<span class="footer-slot" aria-hidden="true"></span>':
+ const hintControl=game.k==='sudoku'?iconBtn('hint','hint','ヒントはありません',{disabled:true}):
   iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
  footer.innerHTML=`<div class="bottom-actions">
  ${iconBtn('home','home','メニューへ')}

@@ -1088,3 +1088,28 @@ body[data-theme="link"] .game-stage{container-type:size}
 @supports not (width:1cqh){.link-board{width:min(100%,calc(100dvh - 272px),640px)}}
 
 body[data-theme="cross"] .alternate-clue{display:block;margin-top:5px;padding-top:5px;border-top:1px solid #b7cddd;color:#315c7b;font-weight:650;font-size:inherit;line-height:1.35}
+
+
+/* Fixed difficulty grid: both rows fit inside the existing game mast. */
+body.is-playing .levels-panel.two-level-rows{gap:2px}
+body.is-playing .two-level-rows .level-choices{
+ display:grid;grid-template-columns:repeat(5,auto);column-gap:clamp(2px,.8vw,6px);row-gap:2px;
+}
+body.is-playing .two-level-rows .level-choice{
+ height:clamp(24px,3.4vw,27px);font-size:clamp(14px,1.9vw,19px);line-height:1;border-radius:7px;
+}
+body.is-playing .two-level-rows .lock-mini{top:-3px;right:-3px;transform:scale(.5)}
+body.is-playing .difficulty-caption{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+body.is-playing .level-empty-guide{color:#8b6229;font-size:inherit;font-weight:750}
+body.is-playing .level-choice.exhausted{background:#f5e7c9;color:#80571e;border:1px solid #c8a266;box-shadow:none}
+body.is-playing .level-choice.exhausted.active{background:#e7c78f;color:#624318;border:2px solid #926323}
+body.is-playing .level-empty-mark{position:absolute;right:2px;top:0;font-size:12px;line-height:1;font-weight:900;color:#80571e}
+body.is-playing .level-choice.exhausted.active .level-empty-mark{color:#624318}
+body.is-playing .level-choice.locked{opacity:.65}
+@media(max-width:610px){
+ body.is-playing .two-level-rows .level-choice{height:clamp(24px,4.5vw,27px);font-size:15px}
+}
+@media(min-width:990px){
+ body.is-playing .two-level-rows .level-choice{height:22px;font-size:17px}
+ body.is-playing .two-level-rows .level-choices{row-gap:1px}
+}
