@@ -401,7 +401,7 @@ const crossHints={"さくらもち":"葉で包んだ春のピンク色の和菓�
 function crossword([title,defs,shape],idx){
  // Existing questions remain 6 columns × 5 rows; future sets may specify 7 × 9.
  const n=shape?.columns??6,rows=shape?.rows??5;
- if(!Number.isInteger(n)||!Number.isInteger(rows)||n<4||n>9||rows<4||rows>9)throw Error(title+' invalid size');
+ if(!Number.isInteger(n)||!Number.isInteger(rows)||n<4||n>13||rows<4||rows>13)throw Error(title+' invalid size');
  const solution=Array(n*rows).fill(null);
  const words=defs.map(([dir,r,c,answer,clue],j)=>{
   const cells=[...answer].map((s,i)=>{
@@ -1313,6 +1313,8 @@ function linkSolved(p,paths){
  }
  return used.size===p.n*p.n;
 }
+const largeCrossDefs=[["食べ物・1",[["たて",0,9,"たけのこ","春に食べる竹の若芽"],["たて",1,2,"かまぼこ","魚のすり身を蒸した練り物"],["たて",1,6,"しゅうまい","ひき肉などを薄皮で包み蒸す点心"],["たて",2,0,"とうふ","大豆から作る白く柔らかい食材"],["たて",3,8,"おもち","お正月に焼いたり雑煮に入れたり"],["たて",4,4,"さくらえび","駿河湾の小さな桃色の海老"],["たて",5,10,"きりたんぽ","つぶした米を棒に巻いて焼く秋田名物"],["たて",8,8,"おはぎ","もち米などをあんで包む秋のお菓子"],["よこ",0,7,"しらたき","糸のような形のこんにゃく"],["よこ",1,2,"かつおぶし","魚を燻して乾燥させた保存食"],["よこ",3,0,"うめぼし","梅の実を塩漬けにして干したもの"],["よこ",3,8,"おこわ","もち米を蒸したご飯"],["よこ",4,4,"さつまいも","焼くと甘くなる芋"],["よこ",5,8,"ちまき","笹などの葉に包んで蒸した食べ物"],["よこ",6,1,"てんぷら","衣をつけて油で揚げる料理"],["よこ",7,4,"えだまめ","若い大豆をさやごとゆでる"],["よこ",8,8,"おでん","大根やちくわをだしで煮る料理"],["よこ",10,6,"おにぎり","手で握ったご飯"]],{"columns":11,"rows":11,"theme":"食べ物"}],["暮らし・2",[["たて",0,2,"はぶらし","歯を磨く道具"],["たて",0,8,"かけじく","床の間などに掛ける書画"],["たて",1,11,"まくら","寝るとき頭の下に置くもの"],["たて",2,0,"おたま","汁物をすくう柄のついた道具"],["たて",2,4,"ざぶとん","座るとき下に敷く小さな布団"],["たて",3,6,"しきい","引き戸の下にある横木"],["たて",3,9,"つめきり","伸びた爪を短く整える道具"],["たて",5,2,"ふでばこ","筆記用具をまとめて入れる容器"],["たて",5,7,"とけい","時刻を知らせる道具"],["たて",7,0,"ふすま","和室の間仕切りになる引き戸"],["たて",7,8,"たたみ","い草などで作る和室の床材"],["たて",9,6,"かもい","和室の建具の上にある横木"],["たて",10,10,"やかん","湯を沸かす注ぎ口つきの容器"],["よこ",0,2,"はさみ","二つの刃で紙などを切る"],["よこ",1,6,"せっけん","手や体の汚れを洗い落とすもの"],["よこ",2,0,"おさら","料理を盛る食器"],["よこ",3,2,"しんぶんし","日々のニュースが印刷された紙"],["よこ",3,8,"くつべら","靴を履くときかかとを助ける道具"],["よこ",5,2,"ふきん","食器や台を拭く布"],["よこ",5,6,"いとまき","糸を巻いて収納するための道具"],["よこ",7,5,"まないた","食材を切るとき下に敷く板"],["よこ",8,0,"すのこ","細い板をすき間をあけて並べたもの"],["よこ",9,6,"かがみ","自分の顔を映す道具"],["よこ",11,5,"けいりょうかっぷ","液体の分量を量る目盛り付き容器"]],{"columns":13,"rows":13,"theme":"暮らし"}]];
+const largeCrossBank=largeCrossDefs.map((d,i)=>crossword(d,i));
 const catalog={
  sudoku:{id:'sudoku',name:'ナンプレ',theme:'moss',subtitle:'数字をそろえる',glyph:glyph.sudoku,levels:range(10).map(i=>String(i+1)),get:(i,l)=>sudokuBank.get(i,l),count:l=>sudokuBank.count(l)},
  nono:{id:'nono',name:'イラストロジック',theme:'clay',subtitle:'マスをぬって絵を描く',glyph:glyph.nono,levels:range(10).map(i=>String(i+1)),get:(i,l)=>nonoForLevel(l)[i]||null,count:l=>nonoForLevel(l).length},
@@ -1325,6 +1327,6 @@ const catalog={
  link:{id:'link',name:'ナンバーリンク',theme:'violet',subtitle:'同じ数字を線で結ぶ',glyph:'線',levels:['1','2','3','4','5','6','7'],get:(i,l)=>linkPuzzle(linkBank[l]?.[i]),count:l=>linkBank[l]?.length||0}
 };
 function solved(p,a,k){if(k==='link')return linkSolved(p,a);return p.solution.every((v,i)=>v===null|| (k==='nono'?Number(a[i]===1)===v:v===a[i]));}
-const api={range,sudoku,sudokuCount,nonoCount,nonoMigration,solved,picBank,crossBank,catalog,crossword,linkAdjacent,linkSolved};
+const api={range,sudoku,sudokuCount,nonoCount,nonoMigration,solved,picBank,crossBank,largeCrossBank,catalog,crossword,linkAdjacent,linkSolved};
 if(typeof module!=='undefined')module.exports=api;else window.Puzzles=api;
 })();

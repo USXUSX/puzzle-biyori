@@ -92,6 +92,45 @@ function beginLarge(w=largeState().work,i=null){
  game={k:'nono',l:9,large:true,work:w,tile:i,s,p,ink:1,selected:0,hintMark:-1,hintText:'',unlockNew:0,showResult:false};
  view='play';modal=null;session={touched:false,last:null};persist();render();
 }
+const crossThemes=[...new Set(Puzzles.largeCrossBank.map(p=>p.theme))];
+const crossQuestions=t=>Puzzles.largeCrossBank.filter(p=>p.theme===crossThemes[t]);
+function crossState(){
+ const q=state.largeCross??={theme:0,mode:'normal',slots:{}};
+ q.slots??={};q.theme=Math.max(0,Math.min(crossThemes.length-1,q.theme||0));
+ if(q.challengeDone===undefined)q.challengeDone=Math.min(10,new Set(state.playRecords.filter(r=>r.kind==='cross'&&r.difficulty===10&&r.result==='cleared'&&r.mode!=='large'&&r.puzzleSerial<10000).map(r=>r.puzzleSerial)).size);
+ return q;
+}
+const crossReady=()=>unlocked('cross')===10&&crossState().challengeDone>=10;
+const crossSlotKey=(t,i)=>t+':'+i;
+const crossDone=(t,i)=>!!crossState().slots[crossSlotKey(t,i)]?.finished;
+const crossRemaining=t=>crossQuestions(t).filter((_,i)=>!crossDone(t,i)).length;
+function beginCrossLarge(t=crossState().theme){
+ if(!crossReady()||!crossThemes[t])return;
+ if(view==='play')pause();
+ const q=crossState();q.theme=t;q.mode='large';
+ const i=crossQuestions(t).findIndex((_,i)=>!crossDone(t,i));
+ const p=crossQuestions(t)[i]||null;
+ const s=p?(q.slots[crossSlotKey(t,i)]??={serial:20000+t*1000+i,data:null,notes:[],moves:[],redos:[],ms:0,hintsUsed:0,hintStage:{},crossHintSeen:{},finished:null}):{moves:[],redos:[],notes:[],hintsUsed:0};
+ game={k:'cross',l:9,p,s,crossLarge:true,crossTheme:t,crossIndex:i,themePicking:!p,selected:p?p.words[0].cells[0]:-1,word:0,ink:1,hintMark:-1,hintText:'',showCompleted:false,clueDirection:p?p.words[0].dir:'both'};
+ view='play';modal=null;session={touched:false,last:null};persist();render();
+}
+function enterCrossLarge(){const t=crossState().theme,next=crossThemes.findIndex((_,i)=>crossRemaining(i));beginCrossLarge(crossRemaining(t)||next<0?t:next);}
+function openCross(){if(crossReady()&&crossState().mode==='large')enterCrossLarge();else begin('cross',levelOf('cross'));}
+function nextCrossLarge(){
+ const t=game.crossTheme;
+ if(crossRemaining(t)){beginCrossLarge(t);return;}
+ for(let j=1;j<crossThemes.length;j++){const n=(t+j)%crossThemes.length;if(crossRemaining(n)){beginCrossLarge(n);return;}}
+ beginCrossLarge(t);
+}
+function crossThemeChoices(){
+ return '<div class="cross-theme-slot"><div class="cross-theme-current"><div class="difficulty-caption">テーマ</div><strong>'+safe(crossThemes[game.crossTheme])+'</strong><span>残り '+crossRemaining(game.crossTheme)+' 問</span></div>'+b('テーマ選択','theme-open','cross-theme-button')+'</div>';
+}
+function crossThemeScreen(){
+ return '<section class="cross-theme-screen"><div class="cross-theme-screen-head"><h2>テーマ選択</h2>'+b('戻る','theme-close','cross-theme-button',game.p?'':'disabled')+'</div><div class="cross-theme-grid">'+crossThemes.map((t,i)=>{
+ const ready=crossRemaining(i)>0,selected=i===game.crossTheme;
+ return b('<span class="theme-title">'+safe(t)+(selected?' <span class="theme-check">✓</span>':'')+'</span><span class="theme-remaining">残り '+crossRemaining(i)+' 問</span>','theme:'+i,'cross-theme-card'+(selected?' theme-active':'')+(!ready?' theme-empty':''),(ready?'':'disabled')+' aria-pressed="'+selected+'"');
+ }).join('')+'</div></section>';
+}
 function openNono(){if(largeReady()&&largeState().mode==='large')beginLarge();else begin('nono',levelOf('nono'));}
 const tilePicCache=new Map();
 function largeTilePic(w,i){
@@ -158,7 +197,7 @@ const bigIcon=k=>{
 function begin(k,l){
  if(view==='play')pause();
  const lv=Math.min(Math.max(0,l),unlocked(k)-1);
- state.levels[k]=lv;if(k==='nono')largeState().mode='normal';
+ state.levels[k]=lv;if(k==='nono')largeState().mode='normal';if(k==='cross')crossState().mode='normal';
  const s=slot(k,lv),p=catalog[k].get(s.serial,lv);
  game={k,l:lv,s,p,selected:p?(k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:0):-1,word:0,ink:1,highlightDigit:0,hintMark:-1,hintText:'',unlockNew:0,showCompleted:false,clueDirection:k==='cross'&&p?.words.length>6?p.words[0].dir:'both'};
  view='play';modal=null;session={touched:false,last:null};
@@ -185,6 +224,7 @@ function recordPlay(result='playing'){
  if(!rec){
   rec={id:s.playKey,kind:k,difficulty:l+1,puzzleSerial:s.serial,startedAt:now,updatedAt:now,elapsedMs:0,hintsUsed:0,result:'playing'};
   if(game.large)Object.assign(rec,{mode:'large',work:game.work+1,tile:game.tile+1});
+  if(game.crossLarge)Object.assign(rec,{mode:'large',theme:crossThemes[game.crossTheme]});
   state.playRecords.push(rec);
  }
  rec.updatedAt=now;rec.elapsedMs=s.ms||0;rec.hintsUsed=s.hintsUsed||0;rec.result=result;
@@ -205,7 +245,7 @@ function snapshot(){
  return {data:game.s.data?[...game.s.data]:null,notes:[...game.s.notes]};
 }
 function savedMove(before,after){
- const s=game.s;s.moves.push({before,after});if(s.moves.length>(game.large?30:200))s.moves.shift();s.redos=[];
+ const s=game.s;s.moves.push({before,after});if(s.moves.length>(game.large?30:game.crossLarge?60:200))s.moves.shift();s.redos=[];
 }
 function finishCheck(){
  const {p,k,s,l}=game;
@@ -215,6 +255,8 @@ function finishCheck(){
  const levelBefore=unlocked(k);
  state.gameStats[k].clears++;
  if(k==='nono'&&!game.large&&l===9&&levelBefore===10){const q=largeState(),before=q.challengeDone;q.challengeDone=Math.min(10,before+1);if(before<10&&q.challengeDone===10)game.largeJustUnlocked=true;}
+ if(k==='cross'&&!game.crossLarge&&l===9&&levelBefore===10){const q=crossState(),before=q.challengeDone;q.challengeDone=Math.min(10,before+1);if(before<10&&q.challengeDone===10)game.largeJustUnlocked=true;}
+ if(game.crossLarge){s.moves=[];s.redos=[];s.notes=[];}
  if(game.large){game.showResult=true;s.moves=[];s.redos=[];s.notes=[];s.data=null;}
  if(unlocked(k)>levelBefore)game.unlockNew=unlocked(k);
  S.activity(state,'clear',k,Date.now(),s.ms);
@@ -292,11 +334,13 @@ function restart(){
 }
 function abandon(){
  if(game.large){const w=game.work;recordPlay('paused');beginLarge(w);return;}
+ if(game.crossLarge){pause();game.themePicking=true;render();return;}
  const s=game.s;s.finished='abandoned';game.hintText='';recordPlay('abandoned');persist();render();
 }
 function next(){
  const {k,l,s}=game;
  if(game.large){beginLarge(game.work);return;}
+ if(game.crossLarge){nextCrossLarge();return;}
  if(k==='nono'){const done=((state.nonoDone??={})[l]??=[]);if(!done.includes(s.serial))done.push(s.serial);delete state.slots[keyOf(k,l)];persist();begin(k,l);return;}
  s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};s.finished=null;s.ms=0;s.playKey=null;
  persist();begin(k,l);
@@ -434,7 +478,7 @@ function overview(){
  </span></button>`).join('')}</section>`;
 }
 function headerInfo(){
- const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),large=!!game.large,ext=k==='nono'&&levelNow===10,states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
+ const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),large=!!game.large,crossLarge=!!game.crossLarge,ext=(k==='nono'||k==='cross')&&levelNow===10,modeReady=ext&&(k==='cross'?crossReady():largeReady()),modeDone=ext?(k==='cross'?crossState().challengeDone:largeState().challengeDone):0,states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
  const remaining=remainingCount(k,l);
  const levelButtons=states.map(({i,locked,empty})=>{
   const n=i+1,selected=l===i;
@@ -442,11 +486,11 @@ function headerInfo(){
   'level-choice'+(locked?' locked':empty?' exhausted':'')+(selected?' active':''),
   `aria-label="難易度${n}${locked?' 未開放':empty?' 問題なし':''}" aria-pressed="${selected}" ${locked?'disabled':''}`);
  }).join('');
- const mode=ext?(largeReady()?'<div class="large-mode"><div class="difficulty-caption">モード</div><div class="mode-segment">'+b('通常','mode:normal',large?'':'active','aria-pressed="'+!large+'"')+b('大作','mode:large',large?'active':'','aria-pressed="'+large+'"')+'</div></div>':'<div class="large-mode mission-mode"><div class="large-mission"><span>難易度10をあと'+(10-largeState().challengeDone)+'回</span><span>クリアで大作モード</span></div></div>'):'';
- const choices=large?'<div class="levels-panel two-level-rows work-panel"><div class="difficulty-caption">作品選択</div><div class="level-choices work-choices">'+LargeWorks.map((_,i)=>b(String(i+1),'work:'+i,'level-choice work-choice'+(i===game.work?' active':'')+(workDone(i)?' work-done':''),'aria-pressed="'+(i===game.work)+'" aria-label="作品'+(i+1)+(workDone(i)?' 完成':'')+'"')).join('')+'</div></div>':'<div class="levels-panel'+(cap>5?' two-level-rows':'')+'"><div class="difficulty-caption">難易度<span class="'+(remaining?'level-remaining':'level-empty-guide')+'">'+(remaining?'残り '+remaining+' 問':'− 問題なし')+'</span></div><div class="level-choices" aria-label="難易度を選ぶ">'+levelButtons+'</div></div>';
- return `<section class="game-mast${ext?' nono-extended':''}">
+ const mode=ext?(modeReady?'<div class="large-mode"><div class="difficulty-caption">モード</div><div class="mode-segment">'+b('通常','mode:normal',large||crossLarge?'':'active','aria-pressed="'+!(large||crossLarge)+'"')+b('大作','mode:large',large||crossLarge?'active':'','aria-pressed="'+(large||crossLarge)+'"')+'</div></div>':'<div class="large-mode mission-mode"><div class="large-mission"><span>難易度10をあと'+(10-modeDone)+'回</span><span>クリアで大作モード</span></div></div>'):'';
+ const choices=crossLarge?crossThemeChoices():large?'<div class="levels-panel two-level-rows work-panel"><div class="difficulty-caption">作品選択</div><div class="level-choices work-choices">'+LargeWorks.map((_,i)=>b(String(i+1),'work:'+i,'level-choice work-choice'+(i===game.work?' active':'')+(workDone(i)?' work-done':''),'aria-pressed="'+(i===game.work)+'" aria-label="作品'+(i+1)+(workDone(i)?' 完成':'')+'"')).join('')+'</div></div>':'<div class="levels-panel'+(cap>5?' two-level-rows':'')+'"><div class="difficulty-caption">難易度<span class="'+(remaining?'level-remaining':'level-empty-guide')+'">'+(remaining?'残り '+remaining+' 問':'− 問題なし')+'</span></div><div class="level-choices" aria-label="難易度を選ぶ">'+levelButtons+'</div></div>';
+ return `<section class="game-mast${ext?' nono-extended'+(k==='cross'?' cross-extended':''):''}">
  <div class="mast-identity"><div class="game-heading">
- <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(game.p?.theme||'ことば')}</span><h1>${catalog[k].name}</h1></div>
+ <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(crossLarge?'ことば':game.p?.theme||'ことば')}</span><h1>${crossLarge?'クロスワード':catalog[k].name}</h1></div>
  <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+unlockProgress(k).progress+' / '+unlockProgress(k).need+'</span>'+barProgress(k)}</div>
  </div></div>
  ${mode}${choices}
@@ -459,7 +503,7 @@ function actionFooter(){
   footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}${b('データ初期化','data-reset','home-data-reset','aria-label="この端末のパズル記録を初期化する"')}</div>`;
   return;
  }
- const locked=!!game.s.finished,preparing=!game.p;
+ const locked=!!game.s.finished||!!game.themePicking,preparing=!game.p;
  const hintControl=game.k==='sudoku'?iconBtn('hint','hint','ヒントはありません',{disabled:true}):
   iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
  footer.innerHTML=`<div class="bottom-actions">
@@ -667,7 +711,7 @@ function resultPanel(){
  const s=game.s;if(!s.finished||(game.large&&!game.showResult))return '';
  const win=s.finished==='solved',k=game.k;
  const alert=win&&game.unlockNew?`<div class="unlock-line">✦ 難易度 ${game.unlockNew} が開放されました</div>`:'';
- const largeNotice=win&&k==='nono'&&!game.large?(game.largeJustUnlocked||(game.unlockNew===10&&largeReady())?'<div class="large-unlock-notice" role="status">大作モードが開放されました！</div>':game.unlockNew===10?'<div class="large-unlock-notice" role="status"><span>難易度10を10回クリアすると</span><span>大作モードが開放されます！</span></div>':''):'';
+ const largeNotice=win&&(k==='nono'||k==='cross')&&!game.large&&!game.crossLarge?(game.largeJustUnlocked||(game.unlockNew===10&&(k==='cross'?crossReady():largeReady()))?'<div class="large-unlock-notice" role="status">大作モードが開放されました！</div>':game.unlockNew===10?'<div class="large-unlock-notice" role="status"><span>難易度10を10回クリアすると</span><span>大作モードが開放されます！</span></div>':''):'';
  const pictureName=k==='nono'&&!game.large?`<p class="completed-picture-name">${safe(game.p.displayTitle||game.p.title)}</p>`:'';
  return `<aside class="result-panel" id="result-panel" ${game.panelPos?`style="left:${game.panelPos.x}px;top:${game.panelPos.y}px;right:auto;bottom:auto;transform:none"`:''} aria-label="${win?'クリア結果':'正解の確認'}">
  <div class="result-handle" id="result-drag" aria-label="ドラッグして移動"><span class="result-grip" aria-hidden="true">⋮⋮</span><strong>${win?'クリア！':'正解はこちら'}</strong></div>
@@ -683,10 +727,10 @@ function resetModal(){
  if(modal.step==='cross-answer')return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title"><h2 id="modal-title">答えを表示しますか？</h2><p>ヒントを1回使います。</p><div class="modal-options">${b('はい','cross-answer-yes','modal-option primary-option')}${b('いいえ','cross-answer-no','modal-option secondary-option')}</div></section></div>`;
  const first=modal.step==='select';
  return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
- <h2 id="modal-title">${first?'この問題をどうしますか？':modal.action==='restart'?'最初からやり直しますか？':game.large?'区画選択に戻りますか？':'正解を表示して終わりますか？'}</h2>
+ <h2 id="modal-title">${first?'この問題をどうしますか？':modal.action==='restart'?'最初からやり直しますか？':game.large?'区画選択に戻りますか？':game.crossLarge?'テーマ選択に戻りますか？':'正解を表示して終わりますか？'}</h2>
  <div class="modal-options">${first?
-  b('↻ 最初から','restart','modal-option')+b(game.large?'区画選択へ戻る':'◉ このゲームを諦める','abandon','modal-option secondary-option'):
-  b(modal.action==='restart'?'最初から':game.large?'区画選択へ':'正解を見る','confirm','modal-option primary-option')}
+  b('↻ 最初から','restart','modal-option')+b(game.large?'区画選択へ戻る':game.crossLarge?'テーマ選択へ戻る':'◉ このゲームを諦める','abandon','modal-option secondary-option'):
+  b(modal.action==='restart'?'最初から':game.large?'区画選択へ':game.crossLarge?'テーマ選択へ':'正解を見る','confirm','modal-option primary-option')}
  ${b('戻る','cancel','modal-cancel')}</div>
  </section></div>`;
 }
@@ -772,6 +816,7 @@ function largeMosaic(){
 function draw(){
  if(view==='home')return overview();
  if(!game)return '';
+ if(game.crossLarge&&game.themePicking)return headerInfo()+'<div class="game-stage">'+crossThemeScreen()+'</div>';
  if(game.large&&game.tile===null)return headerInfo()+'<div class="game-stage large-stage">'+largeMosaic()+'</div>';
  if(!game.p)return `${headerInfo()}<section class="game-stage"><div class="puzzle-preparing" role="status">
  <div class="preparing-symbol" aria-hidden="true">✦</div>
@@ -787,7 +832,7 @@ function adjustClueOverflow(){
  if(!editor||!game||game.k!=='cross'||game.s.finished)return;
  editor.classList.remove('auto-collapse-completed','show-done');
  const hasSolved=!!editor.querySelector('.clue-row.is-solved');
- const overflow=hasSolved&&editor.scrollHeight>editor.clientHeight+1;
+ const group=editor.querySelector('.clue-groups');const overflow=hasSolved&&(game.crossLarge?(group.scrollHeight>group.clientHeight+1):editor.scrollHeight>editor.clientHeight+1);
  if(overflow)editor.classList.add('auto-collapse-completed');
  if(overflow&&game.showCompleted)editor.classList.add('show-done');
 }
@@ -795,10 +840,12 @@ function render(){
  monthlyOffer();
  document.body.classList.toggle('is-playing',view==='play');
  document.body.dataset.theme=game?.k||'home';
+ document.body.classList.toggle('is-large-cross',!!game?.crossLarge);
  root.innerHTML=view==='home'?overview()+dataClearModal()+updateModal():draw();
  actionFooter();
  refreshNonoGuides();
  adjustClueOverflow();
+ if(game?.crossLarge&&!game.themePicking){const g=root.querySelector('.clue-groups'),r=g?.querySelector('.clue-row.current');if(g&&r){const y=r.getBoundingClientRect().top-g.getBoundingClientRect().top;if(y<0||y+r.offsetHeight>g.clientHeight)g.scrollTop+=y-5;}}
  if(restoreFocus){
   const x=restoreFocus;restoreFocus=null;
   const el=[...root.querySelectorAll('[data-a]')].find(el=>el.dataset.a===x);
@@ -853,9 +900,16 @@ function action(action){
   modal=null;game=null;session=null;restoreFocus=null;render();return;
  }
  if(name==='random'&&view==='home'){randomPlay();return;}
- if(name==='open'&&catalog[arg]){if(arg==='nono')openNono();else begin(arg,levelOf(arg));return;}
+ if(name==='open'&&catalog[arg]){if(arg==='nono')openNono();else if(arg==='cross')openCross();else begin(arg,levelOf(arg));return;}
+ if(view==='play'&&game?.themePicking&&!['theme','theme-close','mode','theme-open'].includes(name))return;
  if(name==='cancel'||name==='reset'||name==='restart'||name==='abandon'||name==='confirm'){handleModal(name);return;}
  if(view!=='play'||!game)return;
+ if(name==='mode'&&game.k==='cross'&&crossReady()){if(arg==='large'&&!game.crossLarge)enterCrossLarge();if(arg==='normal'&&game.crossLarge)begin('cross',levelOf('cross'));return;}
+ if(game.crossLarge){
+  if(name==='theme-open'){pause();game.themePicking=true;render();return;}
+  if(name==='theme-close'){if(game.p){game.themePicking=false;session={touched:false,last:null};render();}return;}
+  if(name==='theme'){const t=Number(arg);if(Number.isInteger(t)&&crossThemes[t]&&crossRemaining(t))beginCrossLarge(t);return;}
+ }
  if(name==='mode'&&game.k==='nono'&&largeReady()){if(arg==='large'&&!game.large)beginLarge();if(arg==='normal'&&game.large)begin('nono',levelOf('nono'));return;}
  if(game.large){
   if(name==='work'){const w=Number(arg);if(Number.isInteger(w)&&LargeWorks[w]&&w!==game.work)beginLarge(w);return;}
@@ -863,7 +917,7 @@ function action(action){
   if(name==='tile'){const i=Number(arg);if(game.tile===null&&Number.isInteger(i)&&LargeWorks[game.work].puzzles[i])beginLarge(game.work,i);return;}
  }
  if(name==='next'){if(game.s.finished)next();return;}
- if(name==='level'&&!game.large){
+ if(name==='level'&&!game.large&&!game.crossLarge){
   const n=Number(arg);if(Number.isInteger(n)&&n>=0&&n<unlocked(game.k)&&n!==game.l)begin(game.k,n);return;
  }
  if(!game.p||game.s.finished)return;
