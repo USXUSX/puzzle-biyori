@@ -54,7 +54,7 @@ const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const b=(label,action,cls='',attr='')=>`<button type="button" class="${cls}" data-a="${action}" ${attr}>${label}</button>`;
 const keyOf=(k,l)=>k+':'+l;
 const clears=k=>state.gameStats[k]?.clears||0;
-const levelCap=k=>k==='link'?5:10;
+const levelCap=k=>catalog[k].levels.length;
 const unlockBase=k=>k==='link'?1:state.unlockBase;
 // Adopt the graduated schedule without relocking existing players.
 if(!state.unlockSchedule){
@@ -214,7 +214,7 @@ function finishCheck(){
  state.gameStats[k]??={clears:0};
  const levelBefore=unlocked(k);
  state.gameStats[k].clears++;
- if(k==='nono'&&!game.large&&l===9&&levelBefore===10){const q=largeState();q.challengeDone=Math.min(10,q.challengeDone+1);}
+ if(k==='nono'&&!game.large&&l===9&&levelBefore===10){const q=largeState(),before=q.challengeDone;q.challengeDone=Math.min(10,before+1);if(before<10&&q.challengeDone===10)game.largeJustUnlocked=true;}
  if(game.large){game.showResult=true;s.moves=[];s.redos=[];s.notes=[];s.data=null;}
  if(unlocked(k)>levelBefore)game.unlockNew=unlocked(k);
  S.activity(state,'clear',k,Date.now(),s.ms);
@@ -443,7 +443,7 @@ function headerInfo(){
   `aria-label="難易度${n}${locked?' 未開放':empty?' 問題なし':''}" aria-pressed="${selected}" ${locked?'disabled':''}`);
  }).join('');
  const mode=ext?(largeReady()?'<div class="large-mode"><div class="difficulty-caption">モード</div><div class="mode-segment">'+b('通常','mode:normal',large?'':'active','aria-pressed="'+!large+'"')+b('大作','mode:large',large?'active':'','aria-pressed="'+large+'"')+'</div></div>':'<div class="large-mode mission-mode"><div class="large-mission"><span>難易度10をあと'+(10-largeState().challengeDone)+'回</span><span>クリアで大作モード</span></div></div>'):'';
- const choices=large?'<div class="levels-panel two-level-rows work-panel"><div class="difficulty-caption">作品選択</div><div class="level-choices work-choices">'+LargeWorks.map((_,i)=>b(String(i+1),'work:'+i,'level-choice work-choice'+(i===game.work?' active':'')+(workDone(i)?' work-done':''),'aria-pressed="'+(i===game.work)+'" aria-label="作品'+(i+1)+(workDone(i)?' 完成':'')+'"')).join('')+'</div></div>':'<div class="levels-panel'+(cap===10?' two-level-rows':'')+'"><div class="difficulty-caption">難易度<span class="'+(remaining?'level-remaining':'level-empty-guide')+'">'+(remaining?'残り '+remaining+' 問':'− 問題なし')+'</span></div><div class="level-choices" aria-label="難易度を選ぶ">'+levelButtons+'</div></div>';
+ const choices=large?'<div class="levels-panel two-level-rows work-panel"><div class="difficulty-caption">作品選択</div><div class="level-choices work-choices">'+LargeWorks.map((_,i)=>b(String(i+1),'work:'+i,'level-choice work-choice'+(i===game.work?' active':'')+(workDone(i)?' work-done':''),'aria-pressed="'+(i===game.work)+'" aria-label="作品'+(i+1)+(workDone(i)?' 完成':'')+'"')).join('')+'</div></div>':'<div class="levels-panel'+(cap>5?' two-level-rows':'')+'"><div class="difficulty-caption">難易度<span class="'+(remaining?'level-remaining':'level-empty-guide')+'">'+(remaining?'残り '+remaining+' 問':'− 問題なし')+'</span></div><div class="level-choices" aria-label="難易度を選ぶ">'+levelButtons+'</div></div>';
  return `<section class="game-mast${ext?' nono-extended':''}">
  <div class="mast-identity"><div class="game-heading">
  <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(game.p?.theme||'ことば')}</span><h1>${catalog[k].name}</h1></div>
@@ -667,11 +667,13 @@ function resultPanel(){
  const s=game.s;if(!s.finished||(game.large&&!game.showResult))return '';
  const win=s.finished==='solved',k=game.k;
  const alert=win&&game.unlockNew?`<div class="unlock-line">✦ 難易度 ${game.unlockNew} が開放されました</div>`:'';
+ const largeNotice=win&&k==='nono'&&!game.large?(game.largeJustUnlocked||(game.unlockNew===10&&largeReady())?'<div class="large-unlock-notice" role="status">大作モードが開放されました！</div>':game.unlockNew===10?'<div class="large-unlock-notice" role="status"><span>難易度10を10回クリアすると</span><span>大作モードが開放されます！</span></div>':''):'';
  const pictureName=k==='nono'&&!game.large?`<p class="completed-picture-name">${safe(game.p.displayTitle||game.p.title)}</p>`:'';
  return `<aside class="result-panel" id="result-panel" ${game.panelPos?`style="left:${game.panelPos.x}px;top:${game.panelPos.y}px;right:auto;bottom:auto;transform:none"`:''} aria-label="${win?'クリア結果':'正解の確認'}">
  <div class="result-handle" id="result-drag" aria-label="ドラッグして移動"><span class="result-grip" aria-hidden="true">⋮⋮</span><strong>${win?'クリア！':'正解はこちら'}</strong></div>
  <div class="result-body">
  ${alert}
+ ${largeNotice}
  ${pictureName}
  <div class="result-actions">${b('ホームへ','home','result-home')}${b(game.large?'区画選択へ':'次の問題へ →','next','next-btn')}</div>
  </div></aside>`;
