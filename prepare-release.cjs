@@ -3,7 +3,7 @@
 // Run from this project's folder before publishing any new puzzle or UI.
 const {createHash}=require('node:crypto');
 const {readFileSync,writeFileSync}=require('node:fs');
-const files=['app.js','style.css','puzzles.js','sudoku-bank.js','store.js'];
+const files=['app.js','style.css','puzzles.js','sudoku-bank.js','store.js','large-bank.js'];
 const htmlPath='index.html';
 const current=readFileSync(htmlPath,'utf8');
 const cleaned=current
