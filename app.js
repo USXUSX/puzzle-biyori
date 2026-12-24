@@ -71,6 +71,36 @@ function unlockProgress(k){
  return {level,progress:Math.max(0,n-at),need:level*10};
 }
 const unlocked=k=>unlockProgress(k).level;
+function largeState(){
+ const q=state.largeNono??={work:0,mode:'normal',tiles:{}};
+ q.tiles??={};q.work=Math.max(0,Math.min(LargeWorks.length-1,q.work||0));
+ if(q.challengeDone===undefined)q.challengeDone=Math.min(10,new Set(state.playRecords.filter(r=>r.kind==='nono'&&r.difficulty===10&&r.result==='cleared'&&r.mode!=='large'&&r.puzzleSerial<10000).map(r=>r.puzzleSerial)).size);
+ return q;
+}
+const largeReady=()=>unlocked('nono')===10&&largeState().challengeDone>=10;
+const largeKey=(w,i)=>w+':'+i;
+const largeSolved=(w,i)=>largeState().tiles[largeKey(w,i)]?.finished==='solved';
+const workDone=w=>LargeWorks[w].puzzles.every((_,i)=>largeSolved(w,i));
+function largeTileSlot(w,i){
+ return largeState().tiles[largeKey(w,i)]??={serial:10000+w*100+i,data:null,moves:[],redos:[],notes:[],ms:0,hintsUsed:0,finished:null};
+}
+function beginLarge(w=largeState().work,i=null){
+ if(!largeReady())return;
+ if(view==='play')pause();
+ const q=largeState();q.work=w;q.mode='large';
+ const art=LargeWorks[w],p=i===null?null:art.puzzles[i],s=p?largeTileSlot(w,i):{moves:[],redos:[],notes:[],hintsUsed:0};
+ game={k:'nono',l:9,large:true,work:w,tile:i,s,p,ink:1,selected:0,hintMark:-1,hintText:'',unlockNew:0,showResult:false};
+ view='play';modal=null;session={touched:false,last:null};persist();render();
+}
+function openNono(){if(largeReady()&&largeState().mode==='large')beginLarge();else begin('nono',levelOf('nono'));}
+const tilePicCache=new Map();
+function largeTilePic(w,i){
+ const key=largeKey(w,i);if(tilePicCache.has(key))return tilePicCache.get(key);
+ const t=LargeWorks[w].puzzles[i],canvas=document.createElement('canvas');
+ canvas.width=t.width;canvas.height=t.height;const ctx=canvas.getContext('2d');
+ for(let j=0;j<t.solution.length;j++){ctx.fillStyle=t.colors[j];ctx.fillRect(j%t.width,Math.floor(j/t.width),1,1);}
+ const url=canvas.toDataURL();tilePicCache.set(key,url);return url;
+}
 const levelOf=k=>Math.min(Math.max(0,state.levels[k]??0),unlocked(k)-1);
 const available=(k,l,serial)=>Number.isInteger(l)&&serial>=0&&serial<catalog[k].count(l);
 const firstNono=l=>{const skip=new Set(state.nonoDone?.[l]||[]);return range(catalog.nono.count(l)).find(i=>!skip.has(i))??catalog.nono.count(l);};
@@ -85,7 +115,7 @@ function remainingCount(k,l){
 }
 const hasUnanswered=(k,l)=>remainingCount(k,l)>0;
 const playableLevels=k=>range(unlocked(k)).filter(l=>hasUnanswered(k,l));
-const hintLimit=(l,k=game?.k)=>k==='cross'?5+2*l:3+l;
+const hintLimit=(l,k=game?.k)=>game?.large?3:k==='cross'?5+2*l:3+l;
 function slot(k,l){
  const s=state.slots[keyOf(k,l)]??=(k==='nono'&&state.nonoPending?.[l]?.length?state.nonoPending[l].shift():{serial:k==='nono'?firstNono(l):0,data:null,moves:[],ms:0});
  s.moves??=[];s.redos??=[];s.notes??=[];s.hintsUsed??=0;s.hintStage??={};s.finished??=null;
@@ -128,7 +158,7 @@ const bigIcon=k=>{
 function begin(k,l){
  if(view==='play')pause();
  const lv=Math.min(Math.max(0,l),unlocked(k)-1);
- state.levels[k]=lv;
+ state.levels[k]=lv;if(k==='nono')largeState().mode='normal';
  const s=slot(k,lv),p=catalog[k].get(s.serial,lv);
  game={k,l:lv,s,p,selected:p?(k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:0):-1,word:0,ink:1,highlightDigit:0,hintMark:-1,hintText:'',unlockNew:0,showCompleted:false,clueDirection:k==='cross'&&p?.words.length>6?p.words[0].dir:'both'};
  view='play';modal=null;session={touched:false,last:null};
@@ -154,6 +184,7 @@ function recordPlay(result='playing'){
  let rec=state.playRecords.find(x=>x.id===s.playKey);
  if(!rec){
   rec={id:s.playKey,kind:k,difficulty:l+1,puzzleSerial:s.serial,startedAt:now,updatedAt:now,elapsedMs:0,hintsUsed:0,result:'playing'};
+  if(game.large)Object.assign(rec,{mode:'large',work:game.work+1,tile:game.tile+1});
   state.playRecords.push(rec);
  }
  rec.updatedAt=now;rec.elapsedMs=s.ms||0;rec.hintsUsed=s.hintsUsed||0;rec.result=result;
@@ -174,15 +205,17 @@ function snapshot(){
  return {data:game.s.data?[...game.s.data]:null,notes:[...game.s.notes]};
 }
 function savedMove(before,after){
- const s=game.s;s.moves.push({before,after});if(s.moves.length>200)s.moves.shift();s.redos=[];
+ const s=game.s;s.moves.push({before,after});if(s.moves.length>(game.large?30:200))s.moves.shift();s.redos=[];
 }
 function finishCheck(){
  const {p,k,s,l}=game;
- if(!s.data||!solved(p,s.data,k))return false;
+ if(s.finished||!s.data||!solved(p,s.data,k))return false;
  s.finished='solved';
  state.gameStats[k]??={clears:0};
  const levelBefore=unlocked(k);
  state.gameStats[k].clears++;
+ if(k==='nono'&&!game.large&&l===9&&levelBefore===10){const q=largeState();q.challengeDone=Math.min(10,q.challengeDone+1);}
+ if(game.large){game.showResult=true;s.moves=[];s.redos=[];s.notes=[];s.data=null;}
  if(unlocked(k)>levelBefore)game.unlockNew=unlocked(k);
  S.activity(state,'clear',k,Date.now(),s.ms);
  recordPlay('cleared');persist();render();void sendMonthlyRecords();return true;
@@ -258,10 +291,12 @@ function restart(){
  session={touched:false,last:null};persist();render();
 }
 function abandon(){
+ if(game.large){const w=game.work;recordPlay('paused');beginLarge(w);return;}
  const s=game.s;s.finished='abandoned';game.hintText='';recordPlay('abandoned');persist();render();
 }
 function next(){
  const {k,l,s}=game;
+ if(game.large){beginLarge(game.work);return;}
  if(k==='nono'){const done=((state.nonoDone??={})[l]??=[]);if(!done.includes(s.serial))done.push(s.serial);delete state.slots[keyOf(k,l)];persist();begin(k,l);return;}
  s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};s.finished=null;s.ms=0;s.playKey=null;
  persist();begin(k,l);
@@ -299,12 +334,15 @@ function nextNonogramHint(){
   for(let r=0;r<count;r++){
    const ids=idx(r),req=lines[r];
    const possibles=[];
-   for(let m=0;m<(1<<ids.length);m++){
-    const cells=ids.map((_,j)=>(m>>j)&1);
-    if(String(lineRuns(cells))!==String(req))continue;
-    if(!ids.every((id,j)=>a[id]===0||a[id]===1+Number(cells[j]===0)))continue;
-    possibles.push(cells);
+   const cells=Array(ids.length).fill(0);
+   function placements(j,start){
+    if(j===req.length){if(ids.every((id,k)=>a[id]===0||a[id]===1+Number(cells[k]===0)))possibles.push([...cells]);return;}
+    const tail=req.slice(j+1).reduce((n,v)=>n+v+1,0);
+    for(let pos=start;pos+req[j]+tail<=ids.length;pos++){
+     cells.fill(1,pos,pos+req[j]);placements(j+1,pos+req[j]+1);cells.fill(0,pos,pos+req[j]);
+    }
    }
+   placements(0,0);
    if(!possibles.length)continue;
    for(let j=0;j<ids.length;j++){
     const id=ids[j];
@@ -396,7 +434,7 @@ function overview(){
  </span></button>`).join('')}</section>`;
 }
 function headerInfo(){
- const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
+ const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),large=!!game.large,ext=k==='nono'&&levelNow===10,states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
  const remaining=remainingCount(k,l);
  const levelButtons=states.map(({i,locked,empty})=>{
   const n=i+1,selected=l===i;
@@ -404,12 +442,14 @@ function headerInfo(){
   'level-choice'+(locked?' locked':empty?' exhausted':'')+(selected?' active':''),
   `aria-label="難易度${n}${locked?' 未開放':empty?' 問題なし':''}" aria-pressed="${selected}" ${locked?'disabled':''}`);
  }).join('');
- return `<section class="game-mast">
+ const mode=ext?(largeReady()?'<div class="large-mode"><div class="difficulty-caption">モード</div><div class="mode-segment">'+b('通常','mode:normal',large?'':'active','aria-pressed="'+!large+'"')+b('大作','mode:large',large?'active':'','aria-pressed="'+large+'"')+'</div></div>':'<div class="large-mode mission-mode"><div class="large-mission"><span>難易度10をあと'+(10-largeState().challengeDone)+'回</span><span>クリアで大作モード</span></div></div>'):'';
+ const choices=large?'<div class="levels-panel two-level-rows work-panel"><div class="difficulty-caption">作品選択</div><div class="level-choices work-choices">'+LargeWorks.map((_,i)=>b(String(i+1),'work:'+i,'level-choice work-choice'+(i===game.work?' active':'')+(workDone(i)?' work-done':''),'aria-pressed="'+(i===game.work)+'" aria-label="作品'+(i+1)+(workDone(i)?' 完成':'')+'"')).join('')+'</div></div>':'<div class="levels-panel'+(cap===10?' two-level-rows':'')+'"><div class="difficulty-caption">難易度<span class="'+(remaining?'level-remaining':'level-empty-guide')+'">'+(remaining?'残り '+remaining+' 問':'− 問題なし')+'</span></div><div class="level-choices" aria-label="難易度を選ぶ">'+levelButtons+'</div></div>';
+ return `<section class="game-mast${ext?' nono-extended':''}">
  <div class="mast-identity"><div class="game-heading">
  <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(game.p?.theme||'ことば')}</span><h1>${catalog[k].name}</h1></div>
  <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+unlockProgress(k).progress+' / '+unlockProgress(k).need+'</span>'+barProgress(k)}</div>
  </div></div>
- <div class="levels-panel${cap===10?' two-level-rows':''}"><div class="difficulty-caption">難易度<span class="${remaining?'level-remaining':'level-empty-guide'}">${remaining?'残り '+remaining+' 問':'− 問題なし'}</span></div><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
+ ${mode}${choices}
  </section>`;
 }
 function actionFooter(){
@@ -494,7 +534,9 @@ function nonoBoard(){
 
  const switcher=`<div class="ink-switch" role="group" aria-label="塗り方"><button type="button" class="ink-option ${game.ink===1?'is-active':''}" data-a="ink:1" aria-label="塗る" aria-pressed="${game.ink===1}"><span class="paint-icon"></span></button>
  <button type="button" class="ink-option ${game.ink===2?'is-active':''}" data-a="ink:2" aria-label="バツ" aria-pressed="${game.ink===2}"><span class="x-icon">×</span></button></div>`;
- return `<div class="nonogram-area ${review?'review-mode':''} ${dense?'dense-nono':''}" style="${layoutVars}"><div class="nono-board-panel"><div class="nono-scroll">${grid}</div></div>${switcher}</div>`;
+ const extra=game.large?'<div class="large-tile-heading"><strong>'+safe(workDone(game.work)?LargeWorks[game.work].title:'作品 '+(game.work+1))+'</strong><span>区画 '+(game.tile+1)+' / '+LargeWorks[game.work].puzzles.length+'</span></div>':'';
+ const controls=game.large?'<div class="large-play-controls">'+b('‹ 区画選択へ','tiles','large-back')+switcher+'</div>':switcher;
+ return `<div class="nonogram-area ${review?'review-mode':''} ${dense?'dense-nono':''} ${game.large?'large-puzzle':''}" style="${layoutVars}">${extra}<div class="nono-board-panel"><div class="nono-scroll">${grid}</div></div>${controls}</div>`;
 }
 // Fixed ten-column Japanese syllabary, read vertically, with optional extra characters.
 const gojuon=[
@@ -622,16 +664,16 @@ function linkHint(){
  if(finishCheck())return;persist();render();
 }
 function resultPanel(){
- const s=game.s;if(!s.finished)return '';
+ const s=game.s;if(!s.finished||(game.large&&!game.showResult))return '';
  const win=s.finished==='solved',k=game.k;
  const alert=win&&game.unlockNew?`<div class="unlock-line">✦ 難易度 ${game.unlockNew} が開放されました</div>`:'';
- const pictureName=k==='nono'?`<p class="completed-picture-name">${safe(game.p.displayTitle||game.p.title)}</p>`:'';
+ const pictureName=k==='nono'&&!game.large?`<p class="completed-picture-name">${safe(game.p.displayTitle||game.p.title)}</p>`:'';
  return `<aside class="result-panel" id="result-panel" ${game.panelPos?`style="left:${game.panelPos.x}px;top:${game.panelPos.y}px;right:auto;bottom:auto;transform:none"`:''} aria-label="${win?'クリア結果':'正解の確認'}">
  <div class="result-handle" id="result-drag" aria-label="ドラッグして移動"><span class="result-grip" aria-hidden="true">⋮⋮</span><strong>${win?'クリア！':'正解はこちら'}</strong></div>
  <div class="result-body">
  ${alert}
  ${pictureName}
- <div class="result-actions">${b('ホームへ','home','result-home')}${b('次の問題へ →','next','next-btn')}</div>
+ <div class="result-actions">${b('ホームへ','home','result-home')}${b(game.large?'区画選択へ':'次の問題へ →','next','next-btn')}</div>
  </div></aside>`;
 }
 function resetModal(){
@@ -639,10 +681,10 @@ function resetModal(){
  if(modal.step==='cross-answer')return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title"><h2 id="modal-title">答えを表示しますか？</h2><p>ヒントを1回使います。</p><div class="modal-options">${b('はい','cross-answer-yes','modal-option primary-option')}${b('いいえ','cross-answer-no','modal-option secondary-option')}</div></section></div>`;
  const first=modal.step==='select';
  return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
- <h2 id="modal-title">${first?'この問題をどうしますか？':modal.action==='restart'?'最初からやり直しますか？':'正解を表示して終わりますか？'}</h2>
+ <h2 id="modal-title">${first?'この問題をどうしますか？':modal.action==='restart'?'最初からやり直しますか？':game.large?'区画選択に戻りますか？':'正解を表示して終わりますか？'}</h2>
  <div class="modal-options">${first?
-  b('↻ 最初から','restart','modal-option')+b('◉ このゲームを諦める','abandon','modal-option secondary-option'):
-  b(modal.action==='restart'?'最初から':'正解を見る','confirm','modal-option primary-option')}
+  b('↻ 最初から','restart','modal-option')+b(game.large?'区画選択へ戻る':'◉ このゲームを諦める','abandon','modal-option secondary-option'):
+  b(modal.action==='restart'?'最初から':game.large?'区画選択へ':'正解を見る','confirm','modal-option primary-option')}
  ${b('戻る','cancel','modal-cancel')}</div>
  </section></div>`;
 }
@@ -718,9 +760,17 @@ function dataClearModal(){
  ${b('キャンセル','data-reset-cancel','modal-cancel')}
  </div></section></div>`;
 }
+function largeMosaic(){
+ const w=game.work,a=LargeWorks[w],complete=workDone(w),done=a.puzzles.filter((_,i)=>largeSolved(w,i)).length;
+ return '<div class="large-collection"><div class="large-work-heading"><strong>'+safe(complete?a.title:'作品 '+(w+1))+'</strong><span>'+done+' / '+a.puzzles.length+' 区画</span></div><div class="large-mosaic-space"><div class="large-mosaic" style="--cols:'+a.columns+';--rows:'+a.rows+';--ratio:'+a.width+'/'+a.height+';--wh:'+a.width/a.height+'">'+a.puzzles.map((t,i)=>{
+ const yes=largeSolved(w,i),slot=largeState().tiles[largeKey(w,i)],partial=!!slot?.data?.some(Boolean)&&!yes;
+ return b(yes?'<img src="'+largeTilePic(w,i)+'" alt="">':String(i+1)+(partial?'<span>途中</span>':''),'tile:'+i,'large-tile'+(yes?' tile-done':partial?' tile-partial':''),'aria-label="区画 '+(i+1)+(yes?' 完成':partial?' 途中':'')+'"');
+ }).join('')+'</div></div></div>';
+}
 function draw(){
  if(view==='home')return overview();
  if(!game)return '';
+ if(game.large&&game.tile===null)return headerInfo()+'<div class="game-stage large-stage">'+largeMosaic()+'</div>';
  if(!game.p)return `${headerInfo()}<section class="game-stage"><div class="puzzle-preparing" role="status">
  <div class="preparing-symbol" aria-hidden="true">✦</div>
  <h2>この難易度の問題は作成中です</h2>
@@ -801,11 +851,17 @@ function action(action){
   modal=null;game=null;session=null;restoreFocus=null;render();return;
  }
  if(name==='random'&&view==='home'){randomPlay();return;}
- if(name==='open'&&catalog[arg]){begin(arg,levelOf(arg));return;}
+ if(name==='open'&&catalog[arg]){if(arg==='nono')openNono();else begin(arg,levelOf(arg));return;}
  if(name==='cancel'||name==='reset'||name==='restart'||name==='abandon'||name==='confirm'){handleModal(name);return;}
  if(view!=='play'||!game)return;
+ if(name==='mode'&&game.k==='nono'&&largeReady()){if(arg==='large'&&!game.large)beginLarge();if(arg==='normal'&&game.large)begin('nono',levelOf('nono'));return;}
+ if(game.large){
+  if(name==='work'){const w=Number(arg);if(Number.isInteger(w)&&LargeWorks[w]&&w!==game.work)beginLarge(w);return;}
+  if(name==='tiles'){beginLarge(game.work);return;}
+  if(name==='tile'){const i=Number(arg);if(game.tile===null&&Number.isInteger(i)&&LargeWorks[game.work].puzzles[i])beginLarge(game.work,i);return;}
+ }
  if(name==='next'){if(game.s.finished)next();return;}
- if(name==='level'){
+ if(name==='level'&&!game.large){
   const n=Number(arg);if(Number.isInteger(n)&&n>=0&&n<unlocked(game.k)&&n!==game.l)begin(game.k,n);return;
  }
  if(!game.p||game.s.finished)return;
