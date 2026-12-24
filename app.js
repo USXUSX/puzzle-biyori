@@ -75,14 +75,15 @@ const levelOf=k=>Math.min(Math.max(0,state.levels[k]??0),unlocked(k)-1);
 const available=(k,l,serial)=>Number.isInteger(l)&&serial>=0&&serial<catalog[k].count(l);
 const firstNono=l=>{const skip=new Set(state.nonoDone?.[l]||[]);return range(catalog.nono.count(l)).find(i=>!skip.has(i))??catalog.nono.count(l);};
 const peekSerial=(k,l)=>state.slots[keyOf(k,l)]?.serial??(k==='nono'?(state.nonoPending?.[l]?.[0]?.serial??firstNono(l)):0);
-function hasUnanswered(k,l){
- const s=state.slots[keyOf(k,l)];
- if(!s?.finished)return available(k,l,peekSerial(k,l));
- if(k!=='nono')return available(k,l,s.serial+1);
- const done=new Set([...(state.nonoDone?.[l]||[]),s.serial]);
- return (state.nonoPending?.[l]||[]).some(p=>available(k,l,p.serial)&&!done.has(p.serial))||
-  range(catalog.nono.count(l)).some(i=>!done.has(i));
+function remainingCount(k,l){
+ const s=state.slots[keyOf(k,l)],count=catalog[k].count(l);
+ if(k!=='nono')return Math.max(0,count-peekSerial(k,l)-(s?.finished?1:0));
+ if(!s?.finished&&!available(k,l,peekSerial(k,l)))return 0;
+ const done=new Set(state.nonoDone?.[l]||[]);
+ if(s?.finished)done.add(s.serial);
+ return range(count).filter(i=>!done.has(i)).length;
 }
+const hasUnanswered=(k,l)=>remainingCount(k,l)>0;
 const playableLevels=k=>range(unlocked(k)).filter(l=>hasUnanswered(k,l));
 const hintLimit=(l,k=game?.k)=>k==='cross'?5+2*l:3+l;
 function slot(k,l){
@@ -396,6 +397,7 @@ function overview(){
 }
 function headerInfo(){
  const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
+ const remaining=remainingCount(k,l);
  const levelButtons=states.map(({i,locked,empty})=>{
   const n=i+1,selected=l===i;
   return b(`<span>${n}</span>${locked?`<span class="lock-mini">${svg('lock',16)}</span>`:empty?'<span class="level-empty-mark" aria-hidden="true">−</span>':''}`,'level:'+i,
@@ -407,7 +409,7 @@ function headerInfo(){
  <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(game.p?.theme||'ことば')}</span><h1>${catalog[k].name}</h1></div>
  <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+unlockProgress(k).progress+' / '+unlockProgress(k).need+'</span>'+barProgress(k)}</div>
  </div></div>
- <div class="levels-panel${cap===10?' two-level-rows':''}"><div class="difficulty-caption">難易度${states.some(x=>x.empty)?'<span class="level-empty-guide">− 問題なし</span>':''}</div><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
+ <div class="levels-panel${cap===10?' two-level-rows':''}"><div class="difficulty-caption">難易度<span class="${remaining?'level-remaining':'level-empty-guide'}">${remaining?'残り '+remaining+' 問':'− 問題なし'}</span></div><div class="level-choices" aria-label="難易度を選ぶ">${levelButtons}</div></div>
  </section>`;
 }
 function actionFooter(){
