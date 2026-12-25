@@ -379,7 +379,7 @@ body[data-theme="nono"] .ink-option.is-active{color:#a95457}
 body[data-theme="cross"] .cross-board{border-color:#4b7290;background:#7194af}
 body[data-theme="cross"] .cross-block{background:#648299}
 body[data-theme="cross"] .clue-row.current{border-color:#82b0d1;background:#e6f1fa}
-body[data-theme="cross"] .kana-key{background:#ecf3f9;border-color:#cbdce9;color:#37698c}
+body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-key{background:#ecf3f9;border-color:#cbdce9;color:#37698c}
 body[data-theme="cross"] .erase-kana{background:#f6e9e0;color:#a25c4a}
 body[data-theme="cross"] .cross-editor,body[data-theme="cross"] .cross-picture{border-color:#c8d9e5}
 body[data-theme="sudoku"] .board-wrap{border-color:#c9d9c9}
@@ -914,7 +914,7 @@ body[data-theme="cross"] .completed-toggle{
  min-height:35px;border:1px solid #ccdce7;border-radius:9px;
  background:#eaf1f6;color:#416681;font-size:14px;font-weight:800;
 }
-body[data-theme="cross"] .cross-keyboard{
+body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-keyboard{
  min-height:0;
  display:grid;
  grid-template-rows:auto auto auto;
@@ -925,35 +925,35 @@ body[data-theme="cross"] .cross-keyboard{
  border-radius:13px;
  background:#f8fbfd;
 }
-body[data-theme="cross"] .cross-keybar{display:flex;align-items:center;gap:8px;min-height:30px}
-body[data-theme="cross"] .cross-keybar strong{font-size:clamp(13px,1.6vw,17px);color:#3e6d90}
-body[data-theme="cross"] .cross-keybar span{font-size:clamp(10px,1.1vw,12px);color:#698396}
-body[data-theme="cross"] .cross-erase{
+body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-keybar{display:flex;align-items:center;gap:8px;min-height:30px}
+body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-keybar strong{font-size:clamp(13px,1.6vw,17px);color:#3e6d90}
+body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-keybar span{font-size:clamp(10px,1.1vw,12px);color:#698396}
+body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-erase{
  margin-left:auto;min-width:70px;min-height:30px;padding:2px 9px;
  border:1px solid #dfcdc7;border-radius:9px;background:#f6e9e4;
  font-size:15px;font-weight:800;color:#895b55;
 }
-body[data-theme="cross"] .kana-tray{
+body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-tray{
  grid-template-columns:repeat(10,minmax(0,1fr));
  grid-template-rows:repeat(5,minmax(0,auto));
  gap:clamp(2px,.5vw,6px);
  width:100%;
 }
-body[data-theme="cross"] .kana-key{
+body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-key{
  min-height:0;
  height:clamp(31px,4.7dvh,51px);
  border-radius:8px;
  padding:0;
  font-size:clamp(15px,1.9vw,21px);
 }
-body[data-theme="cross"] .kana-key.unused{
+body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-key.unused{
  background:#e4e8ea;
  border-color:#d8dddf;
  color:#aeb7bc;
  opacity:1;
  cursor:default;
 }
-body[data-theme="cross"] .kana-placeholder{display:block;min-height:0}
+body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-placeholder{display:block;min-height:0}
 body[data-theme="cross"] .cross-review{display:flex;align-items:center;justify-content:center}
 body[data-theme="cross"] .cross-review .cross-upper{
  width:min(100%,600px);height:min(100%,650px);grid-template-columns:1fr;
@@ -965,12 +965,12 @@ body[data-theme="cross"] .cross-review .cross-upper{
  body[data-theme="cross"] .clue-group h2{font-size:14px;margin-bottom:2px}
  body[data-theme="cross"] .clue-row{font-size:clamp(12px,3.6vw,16px);padding:4px 5px;gap:2px 4px}
  body[data-theme="cross"] .clue-row .clue-label{font-size:11px}
- body[data-theme="cross"] .cross-keyboard{gap:3px;padding:5px}
- body[data-theme="cross"] .kana-tray{gap:2px}
- body[data-theme="cross"] .kana-key{height:clamp(30px,4.1dvh,39px);font-size:clamp(14px,3.8vw,17px);border-radius:5px}
- body[data-theme="cross"] .cross-keybar span{display:none}
- body[data-theme="cross"] .cross-keybar strong{font-size:13px}
- body[data-theme="cross"] .cross-erase{min-height:27px;font-size:13px}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-keyboard{gap:3px;padding:5px}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-tray{gap:2px}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-key{height:clamp(30px,4.1dvh,39px);font-size:clamp(14px,3.8vw,17px);border-radius:5px}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-keybar span{display:none}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-keybar strong{font-size:13px}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-erase{min-height:27px;font-size:13px}
  body[data-theme="cross"] .word-no{top:1px;left:1px;font-size:8px}
  body[data-theme="cross"] .cross-cell{font-size:clamp(13px,3.3vw,20px)}
 }
@@ -979,13 +979,13 @@ body[data-theme="cross"] .cross-review .cross-upper{
  body[data-theme="cross"] .cross-picture{padding:3px}
  body[data-theme="cross"] .clue-row{font-size:clamp(14px,2.65vw,17px);min-height:0}
  body[data-theme="cross"] .clue-row .clue-label{font-size:12px}
- body[data-theme="cross"] .kana-key{height:clamp(31px,4.5dvh,42px);font-size:17px}
- body[data-theme="cross"] .cross-keyboard{padding:5px}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-key{height:clamp(31px,4.5dvh,42px);font-size:17px}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-keyboard{padding:5px}
 }
 @media (max-height:690px){
- body[data-theme="cross"] .kana-key{height:clamp(24px,4.0dvh,33px)}
- body[data-theme="cross"] .cross-keybar{min-height:25px}
- body[data-theme="cross"] .cross-erase{min-height:25px}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-key{height:clamp(24px,4.0dvh,33px)}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-keybar{min-height:25px}
+ body:is([data-theme="cross"],[data-theme="nankuro"]) .cross-erase{min-height:25px}
 }
 
 /* クロスワードのヒント：盤面を少し細くし、読みやすい余白と文字に。 */
@@ -1071,9 +1071,9 @@ body[data-theme="nono"] .dense-nono .nono-board-panel{flex:0 0 auto;width:min(10
 }
 
 /* Fixed five-row kana keyboard: special operations are softly emphasized. */
-body[data-theme="cross"] .kana-key.kana-special{font-weight:800;background:#f4e9d2;border-color:#d9c59d;color:#795c35}
-body[data-theme="cross"] .kana-key.kana-special.unused{background:#f1eee6;border-color:#e0d9ca;color:#aaa38f}
-body[data-theme="cross"] .kana-key.kana-special:not(:disabled):active{background:#e6d3a9}
+body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-key.kana-special{font-weight:800;background:#f4e9d2;border-color:#d9c59d;color:#795c35}
+body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-key.kana-special.unused{background:#f1eee6;border-color:#e0d9ca;color:#aaa38f}
+body:is([data-theme="cross"],[data-theme="nankuro"]) .kana-key.kana-special:not(:disabled):active{background:#e6d3a9}
 
 .record-code-input{width:100%;box-sizing:border-box;border:1px solid #b9cabb;border-radius:12px;background:#fff;padding:12px;font-size:20px;color:#264336;margin:0 0 16px}
 
@@ -1226,3 +1226,74 @@ body.is-large-cross[data-theme="cross"] .clue-tab{min-height:36px}
  body.is-large-cross[data-theme="cross"] .cross-upper:has(.cross-board[style*="--cross-columns:13;"]){grid-template-columns:minmax(0,min(48%,367px)) minmax(0,1fr)}
  body.is-large-cross[data-theme="cross"] .cross-board{width:min(100cqw,calc(100cqh * var(--cross-columns) / var(--cross-rows)),calc(192.5px + 12.5px * var(--cross-columns)))}
 }
+
+/* Nankuro */
+
+body.nankuro{--game-accent:#677e45;--game-light:#e5edcf;--game-border:#bccb9f}
+body.nankuro .game-name h1,body.nankuro .achievement strong{color:#617c42}
+body.nankuro .level-choice.active{background:#617c42;color:white;border-color:#617c42}
+body.nankuro .nk-area{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;overflow:hidden}
+body.nankuro .nk-board-space{min-height:0;display:flex;align-items:center;justify-content:center;container-type:size;padding:4px}
+body.nankuro .nk-board{width:min(100cqw,100cqh,var(--max));aspect-ratio:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:repeat(var(--n),minmax(0,1fr));gap:1px;background:#82936b;border:2px solid #61764e;border-radius:3px;overflow:hidden;container-type:inline-size}
+body.nankuro .nk-cell,body.nankuro .nk-block{position:relative;min-width:0;min-height:0;border:0;border-radius:0;padding:0;display:grid;place-items:center;background:#fffefa;color:#33422d}
+body.nankuro .nk-block{background:#78876b}
+body.nankuro .nk-number{position:absolute;top:5%;left:7%;font-size:clamp(9px,calc(22cqw / var(--n)),22px);font-weight:800;line-height:1.1;color:#526247}
+body.nankuro .nk-letter{font-size:clamp(12px,calc(49cqw / var(--n)),44px);font-weight:750;line-height:1;transform:translateY(8%)}
+body.nankuro .nk-cell.given{background:#e8eadd}
+body.nankuro .nk-cell.given .nk-letter{font-weight:850;color:#374632}
+body.nankuro .nk-cell.entered .nk-letter{color:#356f85}
+body.nankuro .nk-cell.same{background:#e4edce}
+body.nankuro .nk-cell.picked{background:#d5e5ae;box-shadow:inset 0 0 0 3px #688743;z-index:1}
+body.nankuro .cross-keyboard{border-color:#cbd8b7;background:#f8faf4}
+body.nankuro .cross-keybar strong{color:#617c42}
+body.nankuro .kana-key:not(.kana-special){background:#edf2e4;color:#536b39;border-color:#cbd8b7}
+body.nankuro .kana-key.used-letter{opacity:.45}
+@media(max-width:610px){body.nankuro .nk-area{gap:6px}body.nankuro .nk-number{top:4%;left:5%;font-size:clamp(8px,calc(26cqw / var(--n)),18px)}}
+body.nankuro{--game-accent:#367d91;--game-light:#dff1f6;--game-border:#b4d7e1}
+body.nankuro .game-name h1,body.nankuro .achievement strong{color:#367d91}
+body.nankuro .level-choice.active{background:#367d91;border-color:#367d91}
+body.nankuro .nk-board{background:#79a2b1;border-color:#518196}
+body.nankuro .nk-cell{color:#284552}
+body.nankuro .nk-block{background:#52889b}
+body.nankuro .nk-number{color:#456b7a}
+body.nankuro .nk-cell.given{background:#e6edf0}
+body.nankuro .nk-cell.given .nk-letter{color:#344a54}
+body.nankuro .nk-cell.entered .nk-letter{color:#2475aa}
+body.nankuro .nk-cell.same{background:#d8eef4}
+body.nankuro .nk-cell.picked{background:#b5e1ed;box-shadow:inset 0 0 0 3px #367d91}
+body.nankuro .cross-keyboard{border-color:#bed8e1;background:#f4fafc}
+body.nankuro .cross-keybar strong{color:#367d91}
+body.nankuro .kana-key:not(.kana-special){background:#e5f1f5;color:#35697c;border-color:#c1dbe5}
+/* Fixed kana share a neutral background in the board and on the keyboard. */
+body.nankuro{--nk-fixed:#e0e2e3}
+body.nankuro .nk-cell.given{background:var(--nk-fixed)}
+body.nankuro .kana-key.fixed-letter:not(.kana-special){background:var(--nk-fixed);border-color:#c8cdcf;color:#777f83;opacity:1}
+body.nankuro .kana-key.used-letter:not(.fixed-letter){background:#d8ebf5;border-color:#b6d5e5;color:#2475aa;opacity:1}
+/* Guessed kana should be identified by hue, not brightness. */
+body.nankuro .kana-key.used-letter:not(.fixed-letter){background:#e9ddf2;border-color:#c6acd9;color:#6b4b88;opacity:1}
+body.nankuro .nk-board-space{position:relative}
+.nk-hint-card{position:absolute;z-index:5;left:50%;bottom:8px;transform:translateX(-50%);width:min(94%,490px);display:grid;gap:6px;background:#fffefa;border:2px solid #80b5c5;border-radius:13px;box-shadow:0 7px 22px #29465335;padding:10px 14px;color:#315363}
+.nk-hint-head{display:flex;align-items:center;justify-content:space-between;font-size:clamp(15px,2.1vw,19px)}
+.nk-hint-close{border:0;background:#e6f1f5;color:#367d91;font-size:23px;border-radius:8px;width:35px;height:35px;line-height:1}
+.nk-hint-row{display:grid;grid-template-columns:48px 1fr;gap:8px;align-items:start;font-size:clamp(14px,2.2vw,18px);font-weight:650;padding:6px 0;border-top:1px solid #deebed}
+.nk-hint-row strong{color:#367d91}
+
+.card-preview.preview-nankuro{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));border-color:#82936b;background:#82936b}
+.card-preview.preview-nankuro .preview-cell{position:relative;border-color:#b8c4a2;color:#4f603a;font-size:clamp(8px,1.3vw,13px);font-weight:800}
+.card-preview.preview-nankuro .preview-cell small{position:absolute;top:0;left:1px;font-size:clamp(4px,.65vw,7px);line-height:1.1}
+.card-preview.preview-nankuro .preview-cell>span{transform:translateY(12%)}
+.card-preview.preview-nankuro .preview-cell.blocked{background:#78876b;border-color:#78876b}
+
+
+.game-card.cyan .card-art{background:linear-gradient(145deg,#dff2f6,#c6e6ee);color:#367d91}
+.game-card.cyan .card-arrow{color:#367d91}
+.card-preview.preview-nankuro{border-color:#739eae;background:#739eae}
+.card-preview.preview-nankuro .preview-cell{border-color:#b6d5df;color:#35697c}
+.card-preview.preview-nankuro .preview-cell.blocked{background:#52889b;border-color:#52889b}
+
+body[data-theme="nankuro"] .game-stage{container-type:size;align-items:stretch;min-height:0}
+body.nankuro .nk-cell.nk-wrong .nk-letter{color:#b83a40}
+.game-card.cyan .card-art{position:relative}
+.card-new{position:absolute;right:8px;top:7px;padding:2px 7px;border-radius:8px;color:#9c461d;background:#ffdaac;border:1px solid #eab471;font-size:clamp(10px,1.5vw,15px);font-weight:850;line-height:1.25}
+body.nankuro .kana-key.fixed-letter.kana-special{background:var(--nk-fixed);border-color:#c8cdcf;color:#777f83}
+body.nankuro .kana-key.used-letter.kana-special{background:#e9ddf2;border-color:#c6acd9;color:#6b4b88}
