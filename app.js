@@ -55,7 +55,7 @@ const b=(label,action,cls='',attr='')=>`<button type="button" class="${cls}" dat
 const keyOf=(k,l)=>k+':'+l;
 const clears=k=>state.gameStats[k]?.clears||0;
 const levelCap=k=>catalog[k].levels.length;
-const unlockBase=k=>k==='link'?1:state.unlockBase;
+const unlockBase=k=>k==='link'||k==='nankuro'?1:state.unlockBase;
 // Adopt the graduated schedule without relocking existing players.
 if(!state.unlockSchedule){
  state.unlockSchedule=Object.fromEntries(Object.keys(catalog).map(k=>{
@@ -154,7 +154,7 @@ function remainingCount(k,l){
 }
 const hasUnanswered=(k,l)=>remainingCount(k,l)>0;
 const playableLevels=k=>range(unlocked(k)).filter(l=>hasUnanswered(k,l));
-const hintLimit=(l,k=game?.k)=>game?.large?3:k==='cross'?5+2*l:3+l;
+const hintLimit=(l,k=game?.k)=>game?.large?3:k==='cross'?5+2*l:k==='nankuro'?(l<2?1:l<5?2:3):3+l;
 function slot(k,l){
  const s=state.slots[keyOf(k,l)]??=(k==='nono'&&state.nonoPending?.[l]?.length?state.nonoPending[l].shift():{serial:k==='nono'?firstNono(l):0,data:null,moves:[],ms:0});
  s.moves??=[];s.redos??=[];s.notes??=[];s.hintsUsed??=0;s.hintStage??={};s.finished??=null;
@@ -175,6 +175,10 @@ const svg=(name,size=27)=>`<svg aria-hidden="true" width="${size}" height="${siz
 const iconBtn=(name,action,title,{disabled=false,count=null}={})=>
  b(svg(name)+(count===null?'':`<span class="count-badge">${count}</span>`),action,'icon-btn',`aria-label="${title}" title="${title}" ${disabled?'disabled':''}`);
 const bigIcon=k=>{
+ if(k==='nankuro'){
+  const content=['#','3な','3な','6','9さ','6','1つ','#','4','#','#','7ま','1つ','#','10あ','#','1つ','2','6','9さ','6','5り','#','8も','5り'];
+  return '<span class="card-preview preview-nankuro" aria-hidden="true">'+content.map(v=>v==='#'?'<span class="preview-cell blocked"></span>':'<span class="preview-cell"><small>'+v.match(/^\d+/)[0]+'</small><span>'+v.replace(/^\d+/,'')+'</span></span>').join('')+'</span>';
+ }
  if(k==='link')return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="7" y="7" width="86" height="86" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/>${range(4).map(i=>`<path d="M${7+(i+1)*86/5} 7V93M7 ${7+(i+1)*86/5}H93" stroke="currentColor" opacity=".25"/>`).join('')}<path d="M16 16H50V33H84" fill="none" stroke="#9270a6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 50H33V84H84" fill="none" stroke="#488278" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>${[[16,16,1,'#9270a6'],[84,33,1,'#9270a6'],[16,50,2,'#488278'],[84,84,2,'#488278']].map(([x,y,n,c])=>`<circle cx="${x}" cy="${y}" r="8" fill="${c}"/><text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="white">${n}</text>`).join('')}</svg>`;
  if(k==='sudoku'){
   const entries=new Map([[1,7],[22,2],[42,9],[65,5],[80,4]]);
@@ -199,7 +203,7 @@ function begin(k,l){
  const lv=Math.min(Math.max(0,l),unlocked(k)-1);
  state.levels[k]=lv;if(k==='nono')largeState().mode='normal';if(k==='cross')crossState().mode='normal';
  const s=slot(k,lv),p=catalog[k].get(s.serial,lv);
- game={k,l:lv,s,p,selected:p?(k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:0):-1,word:0,ink:1,highlightDigit:0,hintMark:-1,hintText:'',unlockNew:0,showCompleted:false,clueDirection:k==='cross'&&p?.words.length>6?p.words[0].dir:'both'};
+ game={k,l:lv,s,p,selected:p?(k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:k==='nankuro'?p.number.findIndex((id,i)=>id&&!p.givens[i]&&!s.nkLocked?.[id]):0):-1,word:0,ink:1,highlightDigit:0,hintMark:-1,hintText:'',unlockNew:0,showCompleted:false,clueDirection:k==='cross'&&p?.words.length>6?p.words[0].dir:'both'};
  view='play';modal=null;session={touched:false,last:null};
  persist();render();
 }
@@ -213,7 +217,7 @@ function navigate(to){
 }
 function values(){
  if(!game)return [];
- return game.s.data??(game.k==='sudoku'?game.p.givens:game.k==='link'?game.p.ends.map(()=>[]):Array(game.p.solution.length).fill(0));
+ return game.s.data??(game.k==='sudoku'?game.p.givens:game.k==='nankuro'?nkInitial():game.k==='link'?game.p.ends.map(()=>[]):Array(game.p.solution.length).fill(0));
 }
 // 盤面操作を始めた時点から、同じ問題の進行状況を1件に集約して記録する。
 function recordPlay(result='playing'){
@@ -262,6 +266,45 @@ function finishCheck(){
  S.activity(state,'clear',k,Date.now(),s.ms);
  recordPlay('cleared');persist();render();void sendMonthlyRecords();return true;
 }
+function nkInitial(){const {p,s}=game;return p.number.map((id,i)=>p.givens[i]||s.nkLocked?.[id]||0);}
+const nkFixed=id=>!!(game.p.given[id]||game.s.nkLocked?.[id]);
+const nkCode=()=>game.p.number[game.selected];
+function nkNormalize(data){
+ const {p,s}=game;const a=data?[...data]:nkInitial(),locks={...p.given,...s.nkLocked};
+ for(let i=0;i<a.length;i++){const id=p.number[i];if(!id){a[i]=0;continue;}if(locks[id])a[i]=locks[id];else if(Object.values(locks).includes(a[i]))a[i]=0;}
+ return a;
+}
+function nkCheckFull(){if(game.p.number.every((id,i)=>!id||values()[i]))game.s.nkChecked=true;}
+function nkSet(v){
+ const {p,s}=game,id=nkCode();if(!id||nkFixed(id)||s.finished){render();return;}
+ game.nkHintCell=null;
+ const locks={...p.given,...s.nkLocked};
+ if(v&&Object.entries(locks).some(([k,c])=>+k!==id&&c===v)){
+  // A fixed base kana can be composed into a different kana without changing the fixed value.
+  if(Object.keys(kanaCycles).some(type=>kanaNext(type,v))){game.nkPending=v;render();}
+  else {game.nkPending=null;render();}
+  return;
+ }
+ game.nkPending=null;
+ const a=values(),before=snapshot();let next=a.map((c,i)=>p.number[i]===id?v:v&&c===v&&!nkFixed(p.number[i])?0:c);
+ if(next.every((c,i)=>c===a[i])){render();return;}
+ s.data=next;nkCheckFull();activity(before.data===null);savedMove(before,snapshot());
+ if(finishCheck())return;persist();render();
+}
+function nkHint(){
+ const {p,s}=game,id=nkCode(),i=game.selected;if(!id)return;
+ game.nkPending=null;s.nkHintSeen??={};
+ if(!s.nkHintSeen[i]||nkFixed(id)||s.hintsUsed>=hintLimit(game.l)){
+  s.nkHintSeen[i]=true;game.nkHintCell=i;activity(s.data===null);persist();render();return;
+ }
+ const c=p.solution[i];game.nkHintCell=null;
+ const before=snapshot(),a=values();
+ s.nkLocked??={};s.nkLocked[id]=c;
+ s.data=a.map((v,j)=>p.number[j]===id?c:v===c?0:v);
+ s.hintsUsed++;nkCheckFull();activity(before.data===null);
+ // Locks are irreversible; normalize all undo/redo snapshots when applying them.
+ if(finishCheck())return;persist();render();
+}
 function updateCell(i,v,{note=false}={}){
  const {p,s,k}=game;
  if(s.finished||i<0||i>=p.solution.length||p.solution[i]===null||p.givens?.[i])return;
@@ -303,7 +346,7 @@ function updateCell(i,v,{note=false}={}){
  persist();render();
 }
 function applySnapshot(snapshot){
- const s=game.s;s.data=snapshot.data?[...snapshot.data]:null;s.notes=[...snapshot.notes];
+ const s=game.s;s.data=game.k==='nankuro'?nkNormalize(snapshot.data):snapshot.data?[...snapshot.data]:null;s.notes=[...snapshot.notes];if(game.k==='nankuro'){game.nkPending=null;nkCheckFull();}
 }
 function undo(){
  const s=game.s;if(s.finished||!s.moves.length)return;
@@ -314,7 +357,7 @@ function undo(){
   next.data[i]=old;m={before:next,after:prev};
  }
  s.redos.push(m);applySnapshot(m.before);game.kanaTarget=null;game.linkSelected=null;
- game.hintText='';activity(false);persist();render();
+ game.hintText='';activity(false);if(game.k==='nankuro'&&finishCheck())return;persist();render();
 }
 function redo(){
  const s=game.s;if(s.finished||!s.redos.length)return;
@@ -327,9 +370,9 @@ function changed(){
  return !!s.notes.some(Boolean)||!!s.data?.some((v,i)=>v!==(k==='sudoku'?p.givens[i]:0));
 }
 function restart(){
- const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};s.finished=null;s.ms=0;s.playKey=null;
- game.hintText='';game.hintMark=-1;game.highlightDigit=0;game.kanaTarget=null;game.linkSelected=null;game.nonoFocus=-1;
- game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:0;
+ const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};delete s.nkLocked;delete s.nkHintSeen;delete s.nkChecked;s.finished=null;s.ms=0;s.playKey=null;
+ game.nkPending=null;game.nkHintCell=null;game.hintText='';game.hintMark=-1;game.highlightDigit=0;game.kanaTarget=null;game.linkSelected=null;game.nonoFocus=-1;
+ game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:k==='nankuro'?p.number.findIndex((id,i)=>id&&!p.givens[i]):0;
  session={touched:false,last:null};persist();render();
 }
 function abandon(){
@@ -342,7 +385,7 @@ function next(){
  if(game.large){beginLarge(game.work);return;}
  if(game.crossLarge){nextCrossLarge();return;}
  if(k==='nono'){const done=((state.nonoDone??={})[l]??=[]);if(!done.includes(s.serial))done.push(s.serial);delete state.slots[keyOf(k,l)];persist();begin(k,l);return;}
- s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};s.finished=null;s.ms=0;s.playKey=null;
+ s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};delete s.nkLocked;delete s.nkHintSeen;delete s.nkChecked;s.finished=null;s.ms=0;s.playKey=null;
  persist();begin(k,l);
 }
 function select(i){
@@ -408,6 +451,7 @@ function nextNonogramHint(){
 function hint(){
  if(!game||!game.p||game.k==='sudoku'||game.s.finished)return;
  const s=game.s;
+ if(game.k==='nankuro'){nkHint();return;}
  if(game.k==='cross'){
   const w=game.p.words[game.word];s.crossHintSeen??={};
   if(!s.crossHintSeen[game.word]){
@@ -472,7 +516,7 @@ const barProgress=k=>{const q=unlockProgress(k);return `<span class="progress-li
 function overview(){
  return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).map(p=>
  `<button type="button" class="game-card ${p.theme}" data-a="open:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回">
- <span class="card-art">${bigIcon(p.id)}</span>
+ <span class="card-art">${bigIcon(p.id)}${p.newBadge?'<span class="card-new">New!</span>':''}</span>
  <span class="card-content"><span class="card-label">${p.name}</span>
  <span class="card-foot"><span class="clear-score">クリア <strong>${clears(p.id)}</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span>
  </span></button>`).join('')}</section>`;
@@ -505,7 +549,7 @@ function actionFooter(){
  }
  const locked=!!game.s.finished||!!game.themePicking,preparing=!game.p;
  const hintControl=game.k==='sudoku'?iconBtn('hint','hint','ヒントはありません',{disabled:true}):
-  iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
+  iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.k!=='nankuro'&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
  footer.innerHTML=`<div class="bottom-actions">
  ${iconBtn('home','home','メニューへ')}
  ${iconBtn('undo','undo','戻す',{disabled:locked||preparing||!game.s.moves.length})}
@@ -598,6 +642,22 @@ function kanaBase(ch){for(const groups of Object.values(kanaCycles))for(const g 
 function kanaNext(type,ch){if(!ch||typeof ch!=='string')return null;const g=kanaCycles[type]?.find(v=>v.includes(ch));return g?g[(g.indexOf(ch)+1)%g.length]:null;}
 const kanaTransformInfo={voice:['゛゜','濁点・半濁点'],small:['小','小文字']};
 function wordCorrect(w,a,p){return w.cells.every(i=>a[i]===p.solution[i]);}
+function nankuroBoard(){
+ const {p,s}=game,a=values(),review=!!s.finished,id=nkCode(),locks={...p.given,...s.nkLocked},lockedChars=new Set(Object.values(locks)),used=new Set(a.filter(Boolean));
+ const cells=p.number.map((num,i)=>{
+  if(!num)return '<span class="nk-block" aria-hidden="true"></span>';
+  const fixed=nkFixed(num),v=review?p.solution[i]:num===id&&game.nkPending?game.nkPending:a[i],wrong=(review&&s.finished==='abandoned'||s.nkChecked)&&a[i]&&a[i]!==p.solution[i]&&!fixed;
+  return b('<span class="nk-number">'+num+'</span><span class="nk-letter">'+(v?safe(v):'')+'</span>','cell:'+i,'nk-cell'+(fixed?' given':'')+(!review&&num===id?' same':'')+(!review&&i===game.selected?' picked':'')+(!fixed&&v?' entered':'')+(wrong?' nk-wrong':''),'aria-label="番号'+num+' '+(v?safe(v):'空欄')+(fixed?' 固定':'')+'" '+(review?'disabled':''));
+ }).join('');
+ const alphabet=gojuon.flat().map(ch=>{
+  if(!ch)return '<span class="kana-placeholder" aria-hidden="true"></span>';
+  if(ch.startsWith('@')){const type=ch.slice(1),[label,name]=kanaTransformInfo[type],enabled=!nkFixed(id)&&!!kanaNext(type,game.nkPending||a[game.selected]);return b(label,'kana-transform:'+type,'kana-key kana-special'+(!enabled?' unused':''),'aria-label="'+name+'" '+(review||!enabled?'disabled':''));}
+  return b(safe(ch),'key:'+ch,'kana-key'+(ch==='ー'?' kana-special':'')+(lockedChars.has(ch)?' fixed-letter':used.has(ch)?' used-letter':''),'aria-label="'+ch+'" '+(review?'disabled':''));
+ }).join('');
+ const hints=game.nkHintCell==null?'':'<aside class="nk-hint-card" role="status"><div class="nk-hint-head"><strong>言葉のヒント</strong>'+b('×','nk-hint-close','nk-hint-close','aria-label="閉じる"')+'</div>'+p.words.filter(w=>w.cells.includes(game.nkHintCell)).map(w=>'<div class="nk-hint-row"><strong>'+(w.dir==='よこ'?'ヨコ':'タテ')+'</strong><span>'+safe(w.clue)+'</span></div>').join('')+'</aside>';
+ const max=p.n<=5?470:p.n<=8?520:p.n<=10?560:620;
+ return '<div class="nk-area"><div class="nk-board-space"><div class="nk-board" style="--n:'+p.n+';--max:'+max+'px" role="grid" aria-label="ナンクロ盤面">'+cells+'</div>'+hints+'</div><section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>'+b('✕ 消去','key:0','cross-erase',review?'disabled':'')+'</div><div class="kana-tray">'+alphabet+'</div></section></div>';
+}
 function crosswordBoard(){
  const p=game.p,s=game.s,a=values(),review=!!s.finished,used=new Set(p.solution.filter(Boolean));
  const cells=range(p.n*p.rows).map(i=>{
@@ -824,7 +884,7 @@ function draw(){
  <p>ほかの難易度は、いつもどおり遊べます。</p>
  ${b('ホームへ','home','preparing-home')}
  </div></section>`;
- const board=game.k==='sudoku'?sudokuBoard():game.k==='nono'?nonoBoard():game.k==='link'?linkBoard():crosswordBoard();
+ const board=game.k==='sudoku'?sudokuBoard():game.k==='nono'?nonoBoard():game.k==='link'?linkBoard():game.k==='nankuro'?nankuroBoard():crosswordBoard();
  return `${headerInfo()}<div class="game-stage">${board}</div>${resultPanel()}${resetModal()}`;
 }
 function adjustClueOverflow(){
@@ -840,6 +900,7 @@ function render(){
  monthlyOffer();
  document.body.classList.toggle('is-playing',view==='play');
  document.body.dataset.theme=game?.k||'home';
+ document.body.classList.toggle('nankuro',game?.k==='nankuro');
  document.body.classList.toggle('is-large-cross',!!game?.crossLarge);
  root.innerHTML=view==='home'?overview()+dataClearModal()+updateModal():draw();
  actionFooter();
@@ -864,6 +925,7 @@ function randomPlay(){
 }
 function action(action){
  const [name,arg]=action.split(':');
+ if(game?.k==='nankuro'&&name!=='hint'){game.nkHintCell=null;if(name==='nk-hint-close'){render();return;}}
  if(modal?.step==='cross-answer'){
   if(name==='cross-answer-yes'){const word=modal.word;modal=null;revealCrossAnswer(word);}
   else if(name==='cross-answer-no'||name==='cancel'){modal=null;render();}
@@ -939,15 +1001,18 @@ function action(action){
  }
  if(name==='cell'){
   const i=Number(arg);
+  if(game.k==='nankuro'){if(game.p.number[i]){game.nkPending=null;game.selected=i;render();}return;}
   if(game.k==='nono'){game.nonoFocus=i;updateCell(i,values()[i]===game.ink?0:game.ink);return;}
   select(i);return;
  }
+ if(name==='kana-transform'&&game.k==='nankuro'&&kanaCycles[arg]){const v=kanaNext(arg,game.nkPending||values()[game.selected]);if(v)nkSet(v);return;}
  if(name==='kana-transform'&&game.k==='cross'&&kanaCycles[arg]){
   const i=game.kanaTarget??game.selected,next=kanaNext(arg,values()[i]);
   if(next!=null){game.kanaTarget=i;updateCell(i,next);}
   return;
  }
  if(name==='key'){
+  if(game.k==='nankuro'){nkSet(arg==='0'?0:arg);return;}
   if(game.k==='nono')return;
   const value=game.k==='sudoku'?Number(arg):arg==='0'?0:arg;
   if(game.k==='cross'){
@@ -1051,6 +1116,7 @@ root.addEventListener('click',e=>{
  action(button.dataset.a);
 });
 footer.addEventListener('click',e=>{const button=e.target.closest('button[data-a]');if(button)action(button.dataset.a);});
+ document.addEventListener('click',e=>{if(game?.k==='nankuro'&&game.nkHintCell!=null&&!e.target.closest('.nk-hint-card')&&!e.target.closest('button[data-a]')){game.nkHintCell=null;render();}});
 headerHome.addEventListener('click',()=>navigate('home'));
 document.querySelector('#reload').addEventListener('click',()=>{
  if(view!=='home'){window.location.reload();return;}
