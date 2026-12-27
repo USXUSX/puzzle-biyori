@@ -1297,3 +1297,9 @@ body.nankuro .nk-cell.nk-wrong .nk-letter{color:#b83a40}
 .card-new{position:absolute;right:8px;top:7px;padding:2px 7px;border-radius:8px;color:#9c461d;background:#ffdaac;border:1px solid #eab471;font-size:clamp(10px,1.5vw,15px);font-weight:850;line-height:1.25}
 body.nankuro .kana-key.fixed-letter.kana-special{background:var(--nk-fixed);border-color:#c8cdcf;color:#777f83}
 body.nankuro .kana-key.used-letter.kana-special{background:#e9ddf2;border-color:#c6acd9;color:#6b4b88}
+
+/* A free Nankuro clue refers to the selected cell's crossing words. */
+body.nankuro .nk-cell.nk-hint-target:not(.picked){box-shadow:inset 0 0 0 2px #c59a43;background:#fff2cb}
+body.nankuro .nk-cell.nk-hint-target.given:not(.picked){background:#e8dfc9}
+body.nankuro .nk-cell.nk-hint-target.picked{box-shadow:inset 0 0 0 3px #367d91,inset 0 0 0 6px #edc06a}
+.nk-hint-card.nk-hint-top{top:8px;bottom:auto}

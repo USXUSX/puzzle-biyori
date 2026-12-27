@@ -644,17 +644,19 @@ const kanaTransformInfo={voice:['゛゜','濁点・半濁点'],small:['小','小
 function wordCorrect(w,a,p){return w.cells.every(i=>a[i]===p.solution[i]);}
 function nankuroBoard(){
  const {p,s}=game,a=values(),review=!!s.finished,id=nkCode(),locks={...p.given,...s.nkLocked},lockedChars=new Set(Object.values(locks)),used=new Set(a.filter(Boolean));
+ const hintWords=game.nkHintCell==null?[]:p.words.filter(w=>w.cells.includes(game.nkHintCell));
+ const hintCells=new Set(hintWords.flatMap(w=>w.cells));
  const cells=p.number.map((num,i)=>{
   if(!num)return '<span class="nk-block" aria-hidden="true"></span>';
   const fixed=nkFixed(num),v=review?p.solution[i]:num===id&&game.nkPending?game.nkPending:a[i],wrong=(review&&s.finished==='abandoned'||s.nkChecked)&&a[i]&&a[i]!==p.solution[i]&&!fixed;
-  return b('<span class="nk-number">'+num+'</span><span class="nk-letter">'+(v?safe(v):'')+'</span>','cell:'+i,'nk-cell'+(fixed?' given':'')+(!review&&num===id?' same':'')+(!review&&i===game.selected?' picked':'')+(!fixed&&v?' entered':'')+(wrong?' nk-wrong':''),'aria-label="番号'+num+' '+(v?safe(v):'空欄')+(fixed?' 固定':'')+'" '+(review?'disabled':''));
+  return b('<span class="nk-number">'+num+'</span><span class="nk-letter">'+(v?safe(v):'')+'</span>','cell:'+i,'nk-cell'+(fixed?' given':'')+(!review&&num===id?' same':'')+(!review&&i===game.selected?' picked':'')+(!fixed&&v?' entered':'')+(wrong?' nk-wrong':'')+(hintCells.has(i)?' nk-hint-target':''),'aria-label="番号'+num+' '+(v?safe(v):'空欄')+(fixed?' 固定':'')+'" '+(review?'disabled':''));
  }).join('');
  const alphabet=gojuon.flat().map(ch=>{
   if(!ch)return '<span class="kana-placeholder" aria-hidden="true"></span>';
   if(ch.startsWith('@')){const type=ch.slice(1),[label,name]=kanaTransformInfo[type],enabled=!nkFixed(id)&&!!kanaNext(type,game.nkPending||a[game.selected]);return b(label,'kana-transform:'+type,'kana-key kana-special'+(!enabled?' unused':''),'aria-label="'+name+'" '+(review||!enabled?'disabled':''));}
   return b(safe(ch),'key:'+ch,'kana-key'+(ch==='ー'?' kana-special':'')+(lockedChars.has(ch)?' fixed-letter':used.has(ch)?' used-letter':''),'aria-label="'+ch+'" '+(review?'disabled':''));
  }).join('');
- const hints=game.nkHintCell==null?'':'<aside class="nk-hint-card" role="status"><div class="nk-hint-head"><strong>言葉のヒント</strong>'+b('×','nk-hint-close','nk-hint-close','aria-label="閉じる"')+'</div>'+p.words.filter(w=>w.cells.includes(game.nkHintCell)).map(w=>'<div class="nk-hint-row"><strong>'+(w.dir==='よこ'?'ヨコ':'タテ')+'</strong><span>'+safe(w.clue)+'</span></div>').join('')+'</aside>';
+ const hints=game.nkHintCell==null?'':'<aside class="nk-hint-card'+(Math.floor(game.nkHintCell/p.n)>=p.n/2?' nk-hint-top':'')+'" role="status"><div class="nk-hint-head"><strong>番号 '+p.number[game.nkHintCell]+' のヒント</strong>'+b('×','nk-hint-close','nk-hint-close','aria-label="閉じる"')+'</div>'+hintWords.map(w=>'<div class="nk-hint-row"><strong>'+(w.dir==='よこ'?'ヨコ':'タテ')+'</strong><span>'+safe(w.clue)+'</span></div>').join('')+'</aside>';
  const max=p.n<=5?470:p.n<=8?520:p.n<=10?560:620;
  return '<div class="nk-area"><div class="nk-board-space"><div class="nk-board" style="--n:'+p.n+';--max:'+max+'px" role="grid" aria-label="ナンクロ盤面">'+cells+'</div>'+hints+'</div><section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>'+b('✕ 消去','key:0','cross-erase',review?'disabled':'')+'</div><div class="kana-tray">'+alphabet+'</div></section></div>';
 }
