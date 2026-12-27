@@ -1421,3 +1421,8 @@ body[data-theme="skeleton"]{--game-accent:#536f9e;--game-light:#e5edf8;--game-bo
 
 /* Fixed full-line cells in large nonograms; kept painted through erase, reset and undo. */
 body[data-theme="nono"] .nono-cell.painted.nono-prefilled{background:#9b6769;cursor:default}
+
+/* A card is still actionable while waiting for more questions. */
+.game-card .card-art{position:relative}
+.card-wait{position:absolute;right:8px;top:7px;padding:2px 7px;border-radius:8px;color:#70572c;background:#f0e6cd;border:1px solid #d4bc87;font-size:clamp(10px,1.5vw,15px);font-weight:850;line-height:1.25;white-space:nowrap}
+.card-wait.with-new{right:auto;left:8px}

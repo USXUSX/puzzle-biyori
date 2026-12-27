@@ -182,6 +182,14 @@ function remainingCount(k,l){
 }
 const hasUnanswered=(k,l)=>remainingCount(k,l)>0;
 const playableLevels=k=>range(unlocked(k)).filter(l=>hasUnanswered(k,l));
+// A home card represents all of its modes, not just the selected difficulty.
+function homeHasQuestions(k){
+ if(WP_KIND(k))return ['skeleton','wordsearch'].some(m=>playableLevels(m).length>0);
+ if(playableLevels(k).length)return true;
+ if(k==='nono'&&largeReady())return LargeWorks.some((_,w)=>!workDone(w));
+ if(k==='cross'&&crossReady())return crossThemes.some((_,t)=>crossRemaining(t)>0);
+ return false;
+}
 const hintLimit=(l,k=game?.k)=>WP_KIND(k)?3:game?.large?3:k==='cross'?5+2*l:k==='nankuro'?(l<2?1:l<5?2:3):3+l;
 function slot(k,l){
  const s=state.slots[keyOf(k,l)]??=(k==='nono'&&state.nonoPending?.[l]?.length?state.nonoPending[l].shift():{serial:k==='nono'?firstNono(l):0,data:null,moves:[],ms:0});
@@ -299,7 +307,7 @@ function finishCheck(){
  if(game.large){game.showResult=true;s.moves=[];s.redos=[];s.notes=[];s.data=null;}
  if(unlocked(k)>levelBefore)game.unlockNew=unlocked(k);
  S.activity(state,'clear',k,Date.now(),s.ms);
- recordPlay('cleared');persist();render();void sendMonthlyRecords();return true;
+ recordPlay('cleared');persist();render();void sendDailyRecords();return true;
 }
 function nkInitial(){const {p,s}=game;return p.number.map((id,i)=>p.givens[i]||s.nkLocked?.[id]||0);}
 const nkFixed=id=>!!(game.p.given[id]||game.s.nkLocked?.[id]);
@@ -550,12 +558,14 @@ function cellPaint(p,i){
 }
 const barProgress=k=>{const q=unlockProgress(k);return `<span class="progress-line"><span style="width:${Math.min(100,q.progress/q.need*100)}%"></span></span>`;};
 function overview(){
- return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).filter(p=>p.id!=='wordsearch').map(p=>
- `<button type="button" class="game-card ${p.theme}" data-a="open:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回">
- <span class="card-art">${bigIcon(p.id)}${p.newBadge?'<span class="card-new">New!</span>':''}</span>
+ return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).filter(p=>p.id!=='wordsearch').map(p=>{
+ const waiting=!homeHasQuestions(p.id);
+ return `<button type="button" class="game-card ${p.theme}" data-a="open:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回${waiting?' 問題待ち':''}">
+ <span class="card-art">${bigIcon(p.id)}${p.newBadge?'<span class="card-new">New!</span>':''}${waiting?'<span class="card-wait'+(p.newBadge?' with-new':'')+'">問題待ち</span>':''}</span>
  <span class="card-content"><span class="card-label">${p.name}</span>
  <span class="card-foot"><span class="clear-score">クリア <strong>${clears(p.id)}</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span>
- </span></button>`).join('')}</section>`;
+ </span></button>`;
+ }).join('')}</section>`;
 }
 function headerInfo(){
  const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),large=!!game.large,crossLarge=!!game.crossLarge,ext=(k==='nono'||k==='cross')&&levelNow===10,modeReady=ext&&(k==='cross'?crossReady():largeReady()),modeDone=ext?(k==='cross'?crossState().challengeDone:largeState().challengeDone):0,states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
@@ -580,7 +590,7 @@ function actionFooter(){
  footer.hidden=false;
  if(view!=='play'||!game){
   const date=new Date().toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',weekday:'short'});
-  footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}${b('データ初期化','data-reset','home-data-reset','aria-label="この端末のパズル記録を初期化する"')}</div>`;
+  footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}${b('設定','home-settings','home-data-reset','aria-label="記録送信とデータ初期化の設定"')}</div>`;
   return;
  }
  const locked=!!game.s.finished||!!game.themePicking,preparing=!game.p;
@@ -835,27 +845,34 @@ function resetModal(){
 }
 const RECORD_RECEIVER='https://puzzle-biyori-records.usxusx.chatgpt.site/api/records';
 const RECORD_DEVICE_KEY='puzzle-biyori/record-device',RECORD_CODE_KEY='puzzle-biyori/record-code';
-let monthlySend=null;
+let dailySend=null;
 function recordCode(){try{return storage?.getItem(RECORD_CODE_KEY)||'';}catch{return '';}}
-function recordMonth(t=Date.now()){return S.day(t).slice(0,7);}
-function monthlyOffer(){
- if(view==='home'&&!modal&&state.monthlyRecordConsent==null&&recordCode())modal={step:'record-monthly'};
+function dailyRecordOffer(){
+ if(view==='home'&&!modal&&state.dailyRecordConsent==null&&recordCode())modal={step:'record-daily'};
+ if(view==='home'&&!modal&&state.dailyRecordAuthFailed){state.dailyRecordAuthFailed=false;persist();modal={step:'record-reconnect'};}
 }
 function updateModal(){
  if(view!=='home'||!modal?.step?.startsWith('record-'))return '';
  const step=modal.step;
- if(step==='record-monthly'){
-  return '<div class="modal-backdrop" role="presentation"><section class="modal-sheet data-reset-modal" role="dialog" aria-modal="true" aria-labelledby="record-title"><h2 id="record-title">月1回、プレイ記録を送信しますか？</h2><p>毎月最初にクリアした時に、登録済みの送信先へプレイ記録（日時、難易度、所要時間など）を自動送信します。設定は更新ボタンから変更できます。</p><div class="modal-options">'+b('はい','record-monthly-yes','modal-option primary-option')+b('いいえ','record-monthly-no','modal-option secondary-option')+'</div></section></div>';
+ let heading,content,buttons;
+ if(step==='record-daily'){
+  heading='毎日、プレイ記録を送信しますか？';
+  content='<p>その日の最初のクリア時に、登録済みの送信先へプレイ記録（日時、難易度、所要時間など）を1回自動送信します。設定からいつでも停止できます。</p>';
+  buttons=b('はい','record-daily-yes','modal-option primary-option')+b('いいえ','record-daily-no','modal-option secondary-option');
+ }else if(step==='record-code'){
+  heading='登録コードを入力';
+  content='<p>登録後は、その日の最初のクリア時にプレイ記録を自動送信します。登録時には送信しません。</p><input id="record-code" class="record-code-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="登録コード">';
+  buttons=b('登録して自動送信を有効にする','record-code-submit','modal-option primary-option')+b('戻る','record-settings','modal-cancel');
+ }else if(step==='record-reconnect'){
+  heading='プレイ記録の登録コードを確認してください';
+  content='<p>記録は端末に残っています。ゲームを続けられます。設定から登録コードを再登録できます。</p>';
+  buttons=b('登録コードを入力','record-code-open','modal-option primary-option')+b('閉じる','record-close','modal-cancel');
+ }else{
+  heading='設定';
+  const code=recordCode(),on=state.dailyRecordConsent===true&&!!code;
+  content='<p>プレイ記録の自動送信：<strong>'+(on?'有効':code?'停止中':'未登録')+'</strong></p>';
+  buttons=(code?b(on?'自動送信を停止':'自動送信を有効にする',on?'record-daily-no':'record-daily-settings','modal-option secondary-option'):'')+b(code?'登録コードを変更':'登録コードを登録','record-code-open','modal-option')+b('データ初期化','data-reset','modal-option secondary-option')+b('閉じる','record-close','modal-cancel');
  }
- const heading=step==='record-sending'?'送信中…':step==='record-code'?'登録コードを入力':step==='record-error'?'プレイ記録を送信できませんでした':'プレイ記録を送信しますか？';
- const content=step==='record-sending'?'<p>更新までお待ちください。</p>':
- step==='record-code'?'<p>初回のみ必要です。</p><input id="record-code" class="record-code-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="登録コード">':
- step==='record-error'?'<p>記録は端末に残っています。再送信できます。</p>':
- '<p>プレイ記録 '+state.playRecords.length+' 件（日時、難易度、所要時間など）を送信します。</p>';
- const buttons=step==='record-sending'?'':step==='record-code'?b('送信','record-code-submit','modal-option primary-option')+b('戻る','record-back','modal-cancel'):
- step==='record-error'?b('再送信','record-yes','modal-option primary-option')+b('送信せず更新','record-no','modal-option secondary-option')+b('戻る','record-close','modal-cancel'):
- b('はい','record-yes','modal-option primary-option')+b('いいえ','record-no','modal-option secondary-option')+b('キャンセル','record-close','modal-cancel')+
- ((recordCode()||state.monthlyRecordConsent===true)?b('月次自動送信：'+(state.monthlyRecordConsent===true?'する':'しない'),'record-monthly-settings','modal-cancel'):'');
  return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet data-reset-modal" role="dialog" aria-modal="true" aria-labelledby="record-title"><h2 id="record-title">${heading}</h2>${content}<div class="modal-options">${buttons}</div></section></div>`;
 }
 function reloadNow(){persist();window.location.reload();}
@@ -870,28 +887,19 @@ async function postPlayRecords(code){
   if(!response.ok||!(await response.json()).ok)throw Error('send');
  }finally{clearTimeout(timeout);}
 }
-async function sendMonthlyRecords(t=Date.now()){
- const month=recordMonth(t),code=recordCode();
- if(state.monthlyRecordConsent!==true||state.monthlyRecordLast===month||!code||!state.playRecords.length||monthlySend)return;
- monthlySend=(async()=>{
+async function sendDailyRecords(t=Date.now()){
+ const day=S.day(t),code=recordCode();
+ if(state.dailyRecordConsent!==true||state.dailyRecordLast===day||!code||!state.playRecords.length||dailySend)return;
+ dailySend=(async()=>{
   try{
    await postPlayRecords(code);
-   if(state.monthlyRecordConsent===true){state.monthlyRecordLast=month;persist();}
-  }catch{/* Play continues, retry on a later clear. */}
+   if(state.dailyRecordConsent===true&&recordCode()===code){state.dailyRecordLast=day;persist();}
+  }catch(e){
+   if(e.message==='code'){state.dailyRecordAuthFailed=true;persist();}
+   // No interruption. A failed network request can be retried on a subsequent clear.
+  }
  })();
- try{await monthlySend;}finally{monthlySend=null;}
-}
-async function sendPlayRecords(code){
- if(modal?.step==='record-sending')return;
- if(!state.playRecords.length){reloadNow();return;}
- code=code||recordCode();
- if(!code){modal={step:'record-code'};render();root.querySelector('#record-code')?.focus();return;}
- modal={step:'record-sending'};render();
- try{
-  if(monthlySend)await monthlySend;
-  await postPlayRecords(code);
-  storage.setItem(RECORD_CODE_KEY,code);reloadNow();
- }catch{modal={step:'record-error'};render();}
+ try{await dailySend;}finally{dailySend=null;}
 }
 function dataClearModal(){
  if(view!=='home'||!modal||!['data-reset-intro','data-reset-final'].includes(modal.step))return '';
@@ -936,7 +944,7 @@ function adjustClueOverflow(){
  if(overflow&&game.showCompleted)editor.classList.add('show-done');
 }
 function render(){
- monthlyOffer();
+ dailyRecordOffer();
  document.body.classList.toggle('is-playing',view==='play');
  document.body.dataset.theme=game?.k||'home';
  document.body.classList.toggle('nankuro',game?.k==='nankuro');
@@ -970,21 +978,21 @@ function action(action){
   else if(name==='cross-answer-no'||name==='cancel'){modal=null;render();}
   return;
  }
+ if(view==='home'&&name==='home-settings'){modal={step:'record-settings'};render();return;}
  if(view==='home'&&modal?.step?.startsWith('record-')){
-  if(modal.step==='record-sending')return;
-  if(modal.step==='record-monthly'){
-   if(name==='record-monthly-yes'||name==='record-monthly-no'){
-    const back=modal.back;state.monthlyRecordConsent=name==='record-monthly-yes';persist();
-    modal=back?{step:'record-ask'}:null;render();if(!modal)void checkForUpdate();
-   }
+  if(name==='record-daily-yes'||name==='record-daily-no'){
+   state.dailyRecordConsent=name==='record-daily-yes';persist();modal=modal.back||modal.step==='record-settings'?{step:'record-settings'}:null;render();if(!modal)void checkForUpdate();return;
+  }
+  if(name==='record-daily-settings'){modal={step:'record-daily',back:true};render();return;}
+  if(name==='record-code-open'){modal={step:'record-code'};render();root.querySelector('#record-code')?.focus();return;}
+  if(name==='record-code-submit'){
+   const code=root.querySelector('#record-code')?.value.trim();
+   if(code){try{storage.setItem(RECORD_CODE_KEY,code);state.dailyRecordConsent=true;state.dailyRecordAuthFailed=false;persist();modal={step:'record-settings'};render();}catch{status.textContent='登録コードを保存できませんでした。';}}
    return;
   }
-  if(name==='record-monthly-settings'){modal={step:'record-monthly',back:true};render();return;}
-  if(name==='record-yes'){void sendPlayRecords();return;}
-  if(name==='record-code-submit'){const code=root.querySelector('#record-code')?.value.trim();if(code)void sendPlayRecords(code);return;}
-  if(name==='record-no'){reloadNow();return;}
-  if(name==='record-back'){modal={step:'record-ask'};render();return;}
-  if(name==='record-close'){modal=null;render();return;}
+  if(name==='record-settings'){modal={step:'record-settings'};render();return;}
+  if(name==='record-close'){modal=null;render();void checkForUpdate();return;}
+  if(name==='data-reset'){modal={step:'data-reset-intro'};render();return;}
   return;
  }
  if(name==='home'){navigate('home');return;}
@@ -994,7 +1002,7 @@ function action(action){
   modal={step:'data-reset-final'};render();return;
  }
  if(view==='home'&&name==='data-reset-confirm'&&modal?.step==='data-reset-final'){
-  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2,unlockBase:1,unlockSchedule:{},monthlyRecordConsent:false};
+  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2,unlockBase:1,unlockSchedule:{},dailyRecordConsent:state.dailyRecordConsent??false,dailyRecordLast:state.dailyRecordLast};
   if(!repo.write(blank)){modal=null;render();return;}
   for(const key of Object.keys(state))delete state[key];
   Object.assign(state,blank);
@@ -1165,8 +1173,9 @@ footer.addEventListener('click',e=>{const button=e.target.closest('button[data-a
  document.addEventListener('click',e=>{if(game?.k==='nankuro'&&game.nkHintCell!=null&&!e.target.closest('.nk-hint-card')&&!e.target.closest('button[data-a]')){game.nkHintCell=null;render();}});
 headerHome.addEventListener('click',()=>navigate('home'));
 document.querySelector('#reload').addEventListener('click',()=>{
- if(view!=='home'){window.location.reload();return;}
- if(modal)return;modal={step:'record-ask'};render();
+ if(modal)return;
+ if(view==='play')pause();
+ reloadNow();
 });
 document.addEventListener('keydown',e=>{
  if(view!=='play'||game?.k!=='sudoku'||game.s.finished||e.altKey||e.metaKey||e.ctrlKey||e.target.matches('input,textarea,select'))return;
