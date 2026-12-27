@@ -86,13 +86,39 @@ const workDone=w=>LargeWorks[w].puzzles.every((_,i)=>largeSolved(w,i));
 function largeTileSlot(w,i){
  return largeState().tiles[largeKey(w,i)]??={serial:10000+w*100+i,data:null,moves:[],redos:[],notes:[],ms:0,hintsUsed:0,finished:null};
 }
+// A replaced tile keeps its old art if a device began it before this release.
+function largeRevision(w,i){
+ const p=LargeWorks[w].puzzles[i],s=largeState().tiles[largeKey(w,i)];
+ if(!p.legacy)return 1;
+ if(s?.artRevision===1||(!s?.artRevision&&(s?.finished||s?.data||s?.playKey||s?.moves?.length)))return 1;
+ return 2;
+}
+function largePuzzle(w,i){
+ const p=LargeWorks[w].puzzles[i];return p.legacy&&largeRevision(w,i)===1?p.legacy:p;
+}
+function largeFullCells(p){
+ const w=p.width||p.n,h=p.height||p.n,rows=p.rows.map(r=>r.length===1&&r[0]===w),cols=p.cols.map(c=>c.length===1&&c[0]===h);
+ return p.solution.map((_,i)=>rows[Math.floor(i/w)]||cols[i%w]?1:0);
+}
+function normalizeLargeData(data){
+ if(!data)return null;
+ return data.map((v,i)=>game.largeFixed[i]?1:v);
+}
+function largeFixedCell(i){return !!(game?.large&&game.largeFixed?.[i]);}
 function beginLarge(w=largeState().work,i=null){
  if(!largeReady())return;
  if(view==='play')pause();
  const q=largeState();q.work=w;q.mode='large';
- const art=LargeWorks[w],p=i===null?null:art.puzzles[i],s=p?largeTileSlot(w,i):{moves:[],redos:[],notes:[],hintsUsed:0};
- game={k:'nono',l:9,large:true,work:w,tile:i,s,p,ink:1,selected:0,hintMark:-1,hintText:'',unlockNew:0,showResult:false};
- view='play';modal=null;session={touched:false,last:null};persist();render();
+ const s=i===null?{moves:[],redos:[],notes:[],hintsUsed:0}:largeTileSlot(w,i),p=i===null?null:largePuzzle(w,i);
+ if(p)s.artRevision=largeRevision(w,i);
+ game={k:'nono',l:9,large:true,work:w,tile:i,s,p,largeFixed:p?largeFullCells(p):[],ink:1,selected:0,hintMark:-1,hintText:'',unlockNew:0,showResult:false};
+ if(p&&s.data&&!s.finished)s.data=normalizeLargeData(s.data);
+ view='play';modal=null;session={touched:false,last:null};
+ // A tile containing only forced filled lines is already logically solved.
+ if(p&&!s.finished&&p.solution.every((v,j)=>!v||game.largeFixed[j])){
+  s.data=[...game.largeFixed];if(finishCheck())return;
+ }
+ persist();render();
 }
 const crossThemes=[...new Set(Puzzles.largeCrossBank.map(p=>p.theme))];
 const crossQuestions=t=>Puzzles.largeCrossBank.filter(p=>p.theme===crossThemes[t]);
@@ -136,8 +162,8 @@ function crossThemeScreen(){
 function openNono(){if(largeReady()&&largeState().mode==='large')beginLarge();else begin('nono',levelOf('nono'));}
 const tilePicCache=new Map();
 function largeTilePic(w,i){
- const key=largeKey(w,i);if(tilePicCache.has(key))return tilePicCache.get(key);
- const t=LargeWorks[w].puzzles[i],canvas=document.createElement('canvas');
+ const key=largeKey(w,i)+':'+largeRevision(w,i);if(tilePicCache.has(key))return tilePicCache.get(key);
+ const t=largePuzzle(w,i),canvas=document.createElement('canvas');
  canvas.width=t.width;canvas.height=t.height;const ctx=canvas.getContext('2d');
  for(let j=0;j<t.solution.length;j++){ctx.fillStyle=t.colors[j];ctx.fillRect(j%t.width,Math.floor(j/t.width),1,1);}
  const url=canvas.toDataURL();tilePicCache.set(key,url);return url;
@@ -224,6 +250,7 @@ function navigate(to){
 function values(){
  if(!game)return [];
  if(WP_KIND(game.k))return wpValues();
+ if(game.large&&game.p)return game.s.data??game.largeFixed;
  return game.s.data??(game.k==='sudoku'?game.p.givens:game.k==='nankuro'?nkInitial():game.k==='link'?game.p.ends.map(()=>[]):Array(game.p.solution.length).fill(0));
 }
 // 盤面操作を始めた時点から、同じ問題の進行状況を1件に集約して記録する。
@@ -315,7 +342,7 @@ function nkHint(){
 }
 function updateCell(i,v,{note=false}={}){
  const {p,s,k}=game;
- if(s.finished||i<0||i>=p.solution.length||p.solution[i]===null||p.givens?.[i])return;
+ if(s.finished||i<0||i>=p.solution.length||p.solution[i]===null||p.givens?.[i]||largeFixedCell(i))return;
  const a=values(),old=a[i],mask=s.notes[i]||0;
  const before=snapshot();
  if(note){
@@ -354,7 +381,7 @@ function updateCell(i,v,{note=false}={}){
  persist();render();
 }
 function applySnapshot(snapshot){
- const s=game.s;s.data=game.k==='nankuro'?nkNormalize(snapshot.data):snapshot.data?[...snapshot.data]:null;s.notes=[...snapshot.notes];if(game.k==='nankuro'){game.nkPending=null;nkCheckFull();}
+ const s=game.s;s.data=game.k==='nankuro'?nkNormalize(snapshot.data):snapshot.data?[...snapshot.data]:null;s.notes=[...snapshot.notes];if(game.large)s.data=normalizeLargeData(s.data);if(game.k==='nankuro'){game.nkPending=null;nkCheckFull();}
 }
 function undo(){
  const s=game.s;if(s.finished||!s.moves.length)return;
@@ -617,10 +644,11 @@ function nonoBoard(){
   const label=`<span class="row-clue" aria-label="${row+1}行 ${line.join('、')||0}">${(line.length?line:[0]).map(n=>`<span>${n}</span>`).join('')}</span>`;
   const cells=range(w).map(col=>{
    const i=row*w+col,filled=review?!!p.solution[i]:a[i]===1,marked=!review&&a[i]===2;
+   const fixed=!review&&largeFixedCell(i);
    const color=review&&filled?`style="--picture-color:${cellPaint(p,i)}"`:'';
    return b(marked?'×':'','cell:'+i,
-    'nono-cell'+((col+1)%5===0&&col+1<w?' nono-block-right':'')+((row+1)%5===0&&row+1<h?' nono-block-bottom':'')+(filled?' painted':'')+(marked?' crossed':'')+(review&&filled?' picture-pixel':'')+(game.hintMark===i?' hint-focus':''),
-    `data-i="${i}" aria-label="${row+1}行${col+1}列 ${filled?'ぬり':marked?'バツ':'空欄'}" ${color} ${review?'disabled':''}`);
+    'nono-cell'+((col+1)%5===0&&col+1<w?' nono-block-right':'')+((row+1)%5===0&&row+1<h?' nono-block-bottom':'')+(filled?' painted':'')+(marked?' crossed':'')+(review&&filled?' picture-pixel':'')+(fixed?' nono-prefilled':'')+(game.hintMark===i?' hint-focus':''),
+    `data-i="${i}" aria-label="${row+1}行${col+1}列 ${fixed?'確定済み':filled?'ぬり':marked?'バツ':'空欄'}" ${color} ${fixed?'aria-disabled="true"':''} ${review?'disabled':''}`);
   }).join('');
   return label+cells;
  }).join('');
@@ -1044,7 +1072,7 @@ let paintEndedAt=0;
 function paintIndex(i){
  if(!stroke||stroke.visited.has(i))return;
  const {p,s}=game,now=values();
- if(i<0||i>=p.solution.length||p.solution[i]===null)return;
+ if(i<0||i>=p.solution.length||p.solution[i]===null||largeFixedCell(i))return;
  stroke.visited.add(i);
  if(now[i]===stroke.value)return;
  if(!s.data)s.data=[...now];
@@ -1074,6 +1102,7 @@ function paintBegin(e){
  if(e.button!==0&&e.pointerType==='mouse')return;
  e.preventDefault();
  const i=Number(cell.dataset.i),a=values(),v=a[i];
+ if(largeFixedCell(i))return;
  stroke={pointerId:e.pointerId,board,before:snapshot(),visited:new Set(),changed:false,value:v===game.ink?0:game.ink,last:i};
  try{board.setPointerCapture(e.pointerId)}catch{}
  paintIndex(i);game.nonoFocus=i;refreshNonoGuides();

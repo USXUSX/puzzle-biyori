@@ -1418,3 +1418,6 @@ body[data-theme="skeleton"]{--game-accent:#536f9e;--game-light:#e5edf8;--game-bo
  .wordplay-area .wp-skeleton-words .wp-word{min-height:29px;padding:3px}
  .wp-skeleton-words .wp-word-grid{gap:3px}
 }
+
+/* Fixed full-line cells in large nonograms; kept painted through erase, reset and undo. */
+body[data-theme="nono"] .nono-cell.painted.nono-prefilled{background:#9b6769;cursor:default}
