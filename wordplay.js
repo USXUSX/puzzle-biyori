@@ -46,7 +46,7 @@ function wpSkeletonBoard(){
  const used=a.includes(w),here=a[game.word]===w,match=+len===selected.cells.length;
  return b(safe(w),'wp-set:'+w,'wp-word'+(used?' done':'')+(match&&!used?' match':'')+(here?' current':'') ,(used||!match||s.finished?'disabled':'')+' aria-label="'+safe(w)+(used?' 入力済み':'')+'"');
  }).join('')+'</div></div>').join('');
- return '<div class="wordplay-area"><div class="wordplay-board-space">'+grid+'</div><section class="wp-words wp-skeleton-words"><div class="wp-words-head">単語一覧'+b('✕ 消去','wp-erase','wp-erase',!a[game.word]||s.finished?'disabled':'')+'</div>'+list+'</section></div>';
+ return '<div class="wordplay-area"><div class="wordplay-board-space">'+grid+'</div><section class="wp-words wp-skeleton-words"><div class="wp-words-head">単語一覧'+b('✕ 消去','wp-erase','wp-erase',!a[game.word]||s.finished?'disabled':'')+'</div>'+list+'</section>'+wpHintCard(p,s,a)+'</div>';
 }
 const wpColors=['#dac5ec','#bfb2e8','#c2deca','#f4d8a8','#b5dbe9','#f1c7d7','#d6d7a7','#c9c2d9','#e8c9b6','#bbd9d5','#e9d9f0','#d1d3ef','#d9dda8','#f2cfcc'];
 function wpPoint(i,n){return (i%n+.5)+','+(Math.floor(i/n)+.5);}
@@ -56,12 +56,36 @@ function wpLines(p,a,preview=[]){
 function wpSearchBoard(){
  const {p,s}=game,a=s.finished?p.words.map(()=>1):wpValues(),found=a.filter(Boolean).length;
  const grid='<div class="wordplay-grid search" role="group" aria-label="言葉さがしの盤面" style="--cols:'+p.n+';--rows:'+p.rows+';--ratio:1">'+p.solution.map((c,i)=>'<span class="wp-cell" data-wp-cell="'+i+'"><span class="wp-letter">'+safe(c)+'</span></span>').join('')+'<svg class="wp-line-layer" viewBox="0 0 '+p.n+' '+p.n+'" aria-hidden="true">'+wpLines(p,a)+'</svg></div>';
- const words='<section class="wp-words theme-search" style="--wp-word-rows:'+Math.ceil(p.words.length/4)+'"><div class="wp-words-head"><span>テーマ：<strong>'+safe(p.theme)+'</strong></span><span class="found-count">発見 '+found+' / '+p.words.length+'</span></div><div class="wp-word-grid">'+p.words.flatMap((w,i)=>a[i]?['<span class="wp-word discovered" style="--found-color:'+wpColors[i%wpColors.length]+'">'+safe(w.answer)+'</span>']:[]).join('')+'</div></section>';
- const hint=game.wpHintOpen&&game.s.wpHintTarget!=null&&!a[game.s.wpHintTarget]?'<div class="wp-hint-backdrop" data-a="wp-hint-close"><section class="wp-hint-card" role="dialog" aria-label="言葉のヒント"><strong>ヒント</strong>'+b(svg('close',20),'wp-hint-close','wp-hint-close','aria-label="閉じる"')+'<p>'+safe(p.words[game.s.wpHintTarget].clue)+'</p></section></div>':'';
+ const words='<section class="wp-words theme-search" style="--wp-rows:'+Math.ceil(p.words.length/2)+';--wp-word-rows:'+Math.ceil(p.words.length/4)+'"><div class="wp-words-head"><span>テーマ：<strong>'+safe(p.theme)+'</strong></span><span class="found-count">発見 '+found+' / '+p.words.length+'</span></div><div class="wp-word-grid">'+p.words.flatMap((w,i)=>a[i]?['<span class="wp-word discovered" style="--found-color:'+wpColors[i%wpColors.length]+'">'+safe(w.answer)+'</span>']:[]).join('')+'</div></section>';
+ const hint=wpHintCard(p,s,a);
  return '<div class="wordplay-area"><div class="wordplay-board-space">'+grid+'</div>'+words+hint+'</div>';
+}
+function wpHintCard(p,s,a){
+ const j=s.wpHintTarget,w=p.words[j];
+ if(!game.wpHintOpen||!w||s.finished||(game.k==='skeleton'?a[j]===w.answer:a[j]))return '';
+ const reading=p.kanji&&s.hintStage[j]===2?'<span class="kanji-reading">読み　'+safe(w.reading)+'</span>':'';
+ return '<div class="wp-hint-backdrop" data-a="wp-hint-close"><section class="wp-hint-card" role="dialog" aria-label="言葉のヒント"><strong>ヒント</strong>'+b(svg('close',20),'wp-hint-close','wp-hint-close','aria-label="閉じる"')+'<p>'+safe(w.clue)+reading+'</p></section></div>';
+}
+function wpKanjiHint(){
+ const {s,p,k}=game,a=wpValues(),skeleton=k==='skeleton';
+ const incomplete=(w,j)=>skeleton?a[j]!==w.answer:!a[j];
+ let j=skeleton?game.word:s.wpHintTarget;
+ if(j==null||!p.words[j]||!incomplete(p.words[j],j))j=p.words.findIndex(incomplete);
+ if(j<0)return;
+ if(skeleton){game.word=j;game.selected=p.words[j].cells[0];}
+ s.wpHintTarget=j;
+ const stage=s.hintStage[j]||0;
+ if(stage<2||s.hintsUsed>=hintLimit(game.l)){
+  s.hintStage[j]=Math.min(2,stage+1);game.wpHintOpen=true;
+  activity(s.data===null);persist();render();return;
+ }
+ delete s.wpHintTarget;
+ if(skeleton)wpSet(p.words[j].answer,true);
+ else{const next=[...a];next[j]=1;wpCommit(next,{hint:true});}
 }
 function wpHint(){
  const {s,p,k}=game;if(s.finished)return;
+ if(p.kanji){wpKanjiHint();return;}
  if(k==='skeleton'){
  if(s.hintsUsed>=hintLimit(game.l))return;
  if(wpValues()[game.word]===p.words[game.word].answer){const i=p.words.findIndex((w,i)=>wpValues()[i]!==w.answer);if(i<0)return;game.word=i;game.selected=p.words[i].cells[0];}
