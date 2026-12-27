@@ -1426,3 +1426,78 @@ body[data-theme="nono"] .nono-cell.painted.nono-prefilled{background:#9b6769;cur
 .game-card .card-art{position:relative}
 .card-wait{position:absolute;right:8px;top:7px;padding:2px 7px;border-radius:8px;color:#70572c;background:#f0e6cd;border:1px solid #d4bc87;font-size:clamp(10px,1.5vw,15px);font-weight:850;line-height:1.25;white-space:nowrap}
 .card-wait.with-new{right:auto;left:8px}
+
+/* Added stock is distinct from New! and from an exhausted card. */
+.card-added{position:absolute;right:8px;top:7px;padding:3px 9px;border-radius:8px;color:#205942;background:#e4f6e9;border:1px solid #91c4a3;font-size:clamp(12px,1.65vw,16px);font-weight:850;line-height:1.25;white-space:nowrap}
+.card-added.with-new{left:8px;right:auto}
+@media(min-width:700px) and (max-width:920px){
+ .card-added{top:5px;right:4px;font-size:13px;padding:3px 5px}
+ .card-added.with-new{left:4px}
+ body[data-theme="home"] .card-art:has(.card-added) .card-preview{width:min(42%,100px)}
+}
+@media(max-width:520px){.card-added.with-new,.card-wait.with-new{left:4px;top:auto;bottom:5px}.card-added{padding:2px 5px;font-size:11px}}
+
+/* At most 30 distinct kanji. Fit the whole tray in three equal-height rows. */
+.kanji-tray{display:grid;grid-template-columns:repeat(var(--key-cols),minmax(0,1fr));gap:clamp(3px,.7vw,8px)}
+body.is-kanji .kanji-keyboard .kanji-key{height:clamp(42px,6.5dvh,67px);font-size:clamp(22px,3.2vw,32px);font-weight:700;line-height:1;border-radius:10px;touch-action:manipulation}
+body.is-kanji .kanji-keyboard .cross-erase{font-size:17px;min-height:36px;padding:3px 15px}
+body.is-kanji .kanji-keyboard .cross-keybar strong{font-size:clamp(16px,2vw,20px)}
+body.is-kanji .kanji-key:not(:disabled):active{box-shadow:inset 0 0 0 3px #578fac;background:#c6e3f4}
+.kanji-reading{display:block;margin-top:5px;color:#634983;font-weight:800;line-height:1.35}
+body.is-kanji .cross-board{container-type:inline-size}
+body.is-kanji[data-theme="cross"] .cross-cell{font-size:clamp(13px,calc(52cqw / var(--cross-columns)),36px);padding:0;line-height:1}
+body.is-kanji[data-theme="cross"] .cross-cell .word-no{top:3%;left:5%;font-size:clamp(7px,calc(23cqw / var(--cross-columns)),16px);line-height:1}
+body.is-kanji[data-theme="cross"] .cross-cell:has(.word-no){padding-top:10%}
+body.is-kanji .nk-hint-card{max-height:98%;overflow-y:auto}
+body.is-kanji .wp-cell{font-size:clamp(16px,calc(57cqw / var(--cols)),42px)}
+body.is-kanji[data-theme="skeleton"] .wp-hint-card{border-color:#a9bcda;color:#324d6e}
+body.is-kanji[data-theme="skeleton"] .wp-hint-card strong,body.is-kanji[data-theme="skeleton"] .wp-hint-close{color:#426799}
+@media(max-width:610px){
+ body.is-kanji .kanji-keyboard .kanji-key{font-size:clamp(16px,4.7vw,22px);height:clamp(35px,5.7dvh,48px);border-radius:6px}
+ .kanji-tray{gap:2px}
+ body.is-kanji .kanji-keyboard .cross-erase{min-height:31px;font-size:15px}
+}
+@media(max-height:690px){
+ body.is-kanji .kanji-keyboard .kanji-key{height:clamp(27px,5.4dvh,37px);font-size:clamp(16px,3.6dvh,23px)}
+ body.is-kanji .kanji-keyboard{gap:3px;padding:4px}
+ .kanji-tray{gap:3px}
+}
+/* Leave enough space for five rows of words without cutting off the last one. */
+body.is-kanji .wp-skeleton-words{max-height:50cqh}
+body.is-kanji .wp-skeleton-words .wp-word{font-size:clamp(16px,2.6vw,24px)}
+body.is-kanji .wp-skeleton-words .wp-word-grid{gap:5px}
+@media(min-width:700px) and (orientation:portrait){
+ body.is-kanji[data-theme="cross"] .cross-upper{grid-template-columns:minmax(0,1fr) minmax(0,1.06fr)}
+ body.is-kanji[data-theme="cross"] .clue-row{font-size:clamp(19px,2.45vw,23px);padding:10px 8px}
+ body.is-kanji[data-theme="cross"] .clue-label{font-size:16px}
+ body.is-kanji .kanji-keyboard .kanji-key{font-size:clamp(26px,3.7vw,34px)}
+}
+@media(min-width:900px) and (min-height:650px) and (orientation:landscape){
+ body.nankuro.is-kanji .nk-area,body.is-kanji .wordplay-area{
+  grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:18px;
+ }
+ body.nankuro.is-kanji .kanji-keyboard,body.is-kanji .wordplay-area .wp-words{
+  align-self:center;height:auto;max-height:100%;gap:9px;padding:12px;grid-template-rows:none;
+ }
+ body.nankuro.is-kanji .kanji-tray{grid-template-columns:repeat(5,minmax(0,1fr))}
+ body.nankuro.is-kanji .kanji-keyboard .kanji-key{height:clamp(46px,7.6dvh,70px)}
+ body.is-kanji .wp-group{grid-template-columns:55px minmax(0,1fr)}
+ body.is-kanji .wp-skeleton-words .wp-word-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body.is-kanji .wordplay-area .wp-words-head{font-size:clamp(16px,1.7vw,21px);flex-wrap:wrap}
+ body.is-kanji .wp-words .wp-word{min-height:clamp(38px,5.6dvh,54px);font-size:clamp(17px,1.9vw,23px)}
+ body.is-kanji .theme-search .wp-word-grid{grid-template-columns:1fr 1fr;grid-auto-rows:auto;min-height:calc(var(--wp-rows) * (clamp(38px,5.6dvh,54px) + 7px) - 7px)}
+}
+@media(max-width:640px){
+ body.is-kanji .wp-skeleton-words .wp-word-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body.is-kanji .wp-skeleton-words .wp-word{font-size:clamp(13px,3.1vw,17px)}
+ body.is-kanji .theme-search .wp-words-head{font-size:clamp(12px,3.25vw,17px)}
+}
+
+@media(max-width:700px) and (orientation:portrait){
+ body.is-kanji[data-theme="cross"] .cross-upper{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+ body.is-kanji[data-theme="cross"] .cross-editor .clue-groups{gap:6px}
+ body.is-kanji[data-theme="cross"] .cross-editor .clue-tabs{position:sticky;top:0;z-index:1;background:#fff}
+ body.is-kanji[data-theme="cross"] .clue-group h2{font-size:14px;margin:0 0 3px}
+ body.is-kanji[data-theme="cross"] .clue-tabs + .clue-groups h2{display:none}
+ body.is-kanji[data-theme="cross"] .clue-row{padding:5px;line-height:1.25}
+}

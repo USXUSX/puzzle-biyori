@@ -2,6 +2,7 @@
 const {catalog,solved,range}=Puzzles,S=PuzzleStore;
 catalog.nankuro.newBadge=false;
 for(const k of ['skeleton','wordsearch'])catalog[k]={id:k,name:'ことば遊び',theme:'wordplay',newBadge:k==='skeleton',levels:range(WP_LEVELS).map(i=>String(i+1)),get:(i,l)=>WordplayBank[k][l]?.[i]||null,count:l=>WordplayBank[k][l]?.length||0};
+const mix=KanjiMix.install(catalog,{cross:KanjiCross,nankuro:KanjiNankuro,...KanjiWordplay});
 const root=document.querySelector('#main'),status=document.querySelector('#status');
 const headerHome=document.querySelector('#home'),footer=document.querySelector('#game-footer');
 const APP_VERSION=document.querySelector('meta[name="app-version"]')?.content||'';
@@ -45,6 +46,25 @@ if(window.location.hash.startsWith('#transfer=')){
  window.history.replaceState(null,'',window.location.pathname+window.location.search);
 }
 const state=repo.read();
+// The initial comparison for returning players is against the preceding
+// kana-only release. A brand-new installation starts with no notifications.
+const returningPlayer=!!(state.unlockSchedule||Object.keys(state.slots).length||state.playRecords?.length);
+function cardStock(k,previous=false){
+ const kinds=WP_KIND(k)?['skeleton','wordsearch']:[k];
+ let total=0;
+ for(const kind of kinds)catalog[kind].levels.forEach((_,l)=>{
+  total+=catalog[kind].count(l)-(previous?mix.length(kind,l):0);
+ });
+ if(k==='cross')total+=Puzzles.largeCrossBank.length;
+ if(k==='nono')for(const work of LargeWorks)total+=work.puzzles.length;
+ return total;
+}
+const stockSnapshot=previous=>Object.fromEntries(Object.keys(catalog).filter(k=>k!=='wordsearch').map(k=>[k,cardStock(k,previous)]));
+if(!state.stockSeen){state.stockSeen=stockSnapshot(returningPlayer);repo.write(state);}
+function markOpened(kind){
+ const k=WP_KIND(kind)?'skeleton':kind;
+ state.stockSeen[k]=cardStock(k);
+}
 // Existing installations retain unlocked levels; new ones start at 1.
 state.unlockBase??=(Object.keys(state.slots||{}).length||Object.keys(state.gameStats||{}).length||state.playRecords?.length)?2:1;
 state.gameStats??={};state.feedback??={};state.playRecords??=[];
@@ -108,6 +128,7 @@ function largeFixedCell(i){return !!(game?.large&&game.largeFixed?.[i]);}
 function beginLarge(w=largeState().work,i=null){
  if(!largeReady())return;
  if(view==='play')pause();
+ markOpened('nono');
  const q=largeState();q.work=w;q.mode='large';
  const s=i===null?{moves:[],redos:[],notes:[],hintsUsed:0}:largeTileSlot(w,i),p=i===null?null:largePuzzle(w,i);
  if(p)s.artRevision=largeRevision(w,i);
@@ -135,6 +156,7 @@ const crossRemaining=t=>crossQuestions(t).filter((_,i)=>!crossDone(t,i)).length;
 function beginCrossLarge(t=crossState().theme){
  if(!crossReady()||!crossThemes[t])return;
  if(view==='play')pause();
+ markOpened('cross');
  const q=crossState();q.theme=t;q.mode='large';
  const i=crossQuestions(t).findIndex((_,i)=>!crossDone(t,i));
  const p=crossQuestions(t)[i]||null;
@@ -242,7 +264,8 @@ function begin(k,l){
  if(view==='play')pause();
  const lv=Math.min(Math.max(0,l),unlocked(k)-1);
  state.levels[k]=lv;if(WP_KIND(k)){state.levels.skeleton=lv;state.levels.wordsearch=lv;state.wordplayMode=k;}if(k==='nono')largeState().mode='normal';if(k==='cross')crossState().mode='normal';
- const s=slot(k,lv),p=catalog[k].get(s.serial,lv);
+ markOpened(k);
+ const s=slot(k,lv),p=catalog[k].get(s.serial,lv,s);
  game={k,l:lv,s,p,selected:p?(k==='sudoku'?p.givens.findIndex(v=>!v):(k==='cross'||k==='skeleton')?p.words[0].cells[0]:k==='nankuro'?p.number.findIndex((id,i)=>id&&!p.givens[i]&&!s.nkLocked?.[id]):0):-1,word:0,ink:1,highlightDigit:0,hintMark:-1,hintText:'',unlockNew:0,showCompleted:false,clueDirection:k==='cross'&&p?.words.length>6?p.words[0].dir:'both'};
  view='play';modal=null;session={touched:false,last:null};
  persist();render();
@@ -265,10 +288,11 @@ function values(){
 function recordPlay(result='playing'){
  if(!game)return null;
  const {k,l,s}=game,now=Date.now();
- s.playKey??=k+':'+l+':'+s.serial+':'+now;
+ const serial=mix.recordId(s);
+ s.playKey??=k+':'+l+':'+serial+':'+now;
  let rec=state.playRecords.find(x=>x.id===s.playKey);
  if(!rec){
-  rec={id:s.playKey,kind:k,difficulty:l+1,puzzleSerial:s.serial,startedAt:now,updatedAt:now,elapsedMs:0,hintsUsed:0,result:'playing'};
+  rec={id:s.playKey,kind:k,difficulty:l+1,puzzleSerial:serial,startedAt:now,updatedAt:now,elapsedMs:0,hintsUsed:0,result:'playing'};
   if(WP_KIND(k))rec.mode=k;
   if(game.large)Object.assign(rec,{mode:'large',work:game.work+1,tile:game.tile+1});
   if(game.crossLarge)Object.assign(rec,{mode:'large',theme:crossThemes[game.crossTheme]});
@@ -337,7 +361,13 @@ function nkSet(v){
 function nkHint(){
  const {p,s}=game,id=nkCode(),i=game.selected;if(!id)return;
  game.nkPending=null;s.nkHintSeen??={};
- if(!s.nkHintSeen[i]||nkFixed(id)||s.hintsUsed>=hintLimit(game.l)){
+ if(p.kanji){
+  const stage=s.nkHintSeen[i]||0;
+  if(stage<2||nkFixed(id)||s.hintsUsed>=hintLimit(game.l)||game.nkHintCell!==i){
+   s.nkHintSeen[i]=Math.min(2,stage+1);game.nkHintCell=i;
+   activity(s.data===null);persist();render();return;
+  }
+ }else if(!s.nkHintSeen[i]||nkFixed(id)||s.hintsUsed>=hintLimit(game.l)){
   s.nkHintSeen[i]=true;game.nkHintCell=i;activity(s.data===null);persist();render();return;
  }
  const c=p.solution[i];game.nkHintCell=null;
@@ -415,7 +445,8 @@ function changed(){
 function restart(){
  const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};delete s.nkLocked;delete s.nkHintSeen;delete s.nkChecked;delete s.wpHintTarget;game.wpHintOpen=false;s.finished=null;s.ms=0;s.playKey=null;
  game.nkPending=null;game.nkHintCell=null;game.hintText='';game.hintMark=-1;game.highlightDigit=0;game.kanaTarget=null;game.linkSelected=null;game.nonoFocus=-1;
- game.word=0;game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):(k==='cross'||k==='skeleton')?p.words[0].cells[0]:k==='nankuro'?p.number.findIndex((id,i)=>id&&!p.givens[i]):0;
+ game.word=0;if(k==='cross')game.clueDirection=p.words.length>6?p.words[0].dir:'both';
+ game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):(k==='cross'||k==='skeleton')?p.words[0].cells[0]:k==='nankuro'?p.number.findIndex((id,i)=>id&&!p.givens[i]):0;
  session={touched:false,last:null};persist();render();
 }
 function abandon(){
@@ -428,7 +459,7 @@ function next(){
  if(game.large){beginLarge(game.work);return;}
  if(game.crossLarge){nextCrossLarge();return;}
  if(k==='nono'){const done=((state.nonoDone??={})[l]??=[]);if(!done.includes(s.serial))done.push(s.serial);delete state.slots[keyOf(k,l)];persist();begin(k,l);return;}
- s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};delete s.nkLocked;delete s.nkHintSeen;delete s.nkChecked;delete s.wpHintTarget;game.wpHintOpen=false;s.finished=null;s.ms=0;s.playKey=null;
+ mix.advance(s);s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};delete s.nkLocked;delete s.nkHintSeen;delete s.nkChecked;delete s.wpHintTarget;game.wpHintOpen=false;s.finished=null;s.ms=0;s.playKey=null;
  persist();begin(k,l);
 }
 function select(i){
@@ -503,6 +534,10 @@ function hint(){
   }
   if(wordCorrect(w,values(),game.p)){render();return;}
   if(s.crossHintSeen[game.word]!==2){
+   if(game.p.kanji){
+    s.crossHintSeen[game.word]=2;game.hintText='';
+    activity(s.data===null);persist();render();return;
+   }
    // Reveal exactly one still-incorrect cell, even if it is not the first letter.
    const a=values(),i=w.cells.find(i=>a[i]!==game.p.solution[i]),before=snapshot();
    s.crossHintSeen[game.word]=2;
@@ -560,8 +595,10 @@ const barProgress=k=>{const q=unlockProgress(k);return `<span class="progress-li
 function overview(){
  return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).filter(p=>p.id!=='wordsearch').map(p=>{
  const waiting=!homeHasQuestions(p.id);
- return `<button type="button" class="game-card ${p.theme}" data-a="open:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回${waiting?' 問題待ち':''}">
- <span class="card-art">${bigIcon(p.id)}${p.newBadge?'<span class="card-new">New!</span>':''}${waiting?'<span class="card-wait'+(p.newBadge?' with-new':'')+'">問題待ち</span>':''}</span>
+ const added=!waiting&&cardStock(p.id)>state.stockSeen[p.id];
+ const notice=waiting?'問題待ち':added?'追加あり':'';
+ return `<button type="button" class="game-card ${p.theme}" data-a="open:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回${notice?' '+notice:''}">
+ <span class="card-art">${bigIcon(p.id)}${p.newBadge?'<span class="card-new">New!</span>':''}${notice?'<span class="'+(added?'card-added':'card-wait')+(p.newBadge?' with-new':'')+'">'+notice+'</span>':''}</span>
  <span class="card-content"><span class="card-label">${p.name}</span>
  <span class="card-foot"><span class="clear-score">クリア <strong>${clears(p.id)}</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span>
  </span></button>`;
@@ -580,7 +617,7 @@ function headerInfo(){
  const choices=crossLarge?crossThemeChoices():large?'<div class="levels-panel two-level-rows work-panel"><div class="difficulty-caption">作品選択</div><div class="level-choices work-choices">'+LargeWorks.map((_,i)=>b(String(i+1),'work:'+i,'level-choice work-choice'+(i===game.work?' active':'')+(workDone(i)?' work-done':''),'aria-pressed="'+(i===game.work)+'" aria-label="作品'+(i+1)+(workDone(i)?' 完成':'')+'"')).join('')+'</div></div>':'<div class="levels-panel'+(cap>5?' two-level-rows':'')+'"><div class="difficulty-caption">難易度<span class="'+(remaining?'level-remaining':'level-empty-guide')+'">'+(remaining?'残り '+remaining+' 問':'− 問題なし')+'</span></div><div class="level-choices" aria-label="難易度を選ぶ">'+levelButtons+'</div></div>';
  return `<section class="game-mast${WP_KIND(k)?' wordplay-mast':''}${ext?' nono-extended'+(k==='cross'?' cross-extended':''):''}">
  <div class="mast-identity"><div class="game-heading">
- <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(crossLarge||WP_KIND(k)?'ことば':game.p?.theme||'ことば')}</span><h1>${crossLarge?'クロスワード':catalog[k].name}</h1></div>
+ <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':game.p?.kanji?'漢字':safe(crossLarge||WP_KIND(k)?'ことば':game.p?.theme||'ことば')}</span><h1>${crossLarge?'クロスワード':catalog[k].name}</h1></div>
  <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+unlockProgress(k).progress+' / '+unlockProgress(k).need+'</span>'+barProgress(k)}</div>
  </div></div>
  ${mode}${choices}
@@ -595,7 +632,7 @@ function actionFooter(){
  }
  const locked=!!game.s.finished||!!game.themePicking,preparing=!game.p;
  const hintControl=game.k==='sudoku'?iconBtn('hint','hint','ヒントはありません',{disabled:true}):
-  iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.k!=='nankuro'&&game.k!=='wordsearch'&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
+  iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.k!=='nankuro'&&game.k!=='wordsearch'&&!game.p?.kanji&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
  footer.innerHTML=`<div class="bottom-actions">
  ${iconBtn('home','home','メニューへ')}
  ${iconBtn('undo','undo','戻す',{disabled:locked||preparing||!game.s.moves.length})}
@@ -689,6 +726,20 @@ function kanaBase(ch){for(const groups of Object.values(kanaCycles))for(const g 
 function kanaNext(type,ch){if(!ch||typeof ch!=='string')return null;const g=kanaCycles[type]?.find(v=>v.includes(ch));return g?g[(g.indexOf(ch)+1)%g.length]:null;}
 const kanaTransformInfo={voice:['゛゜','濁点・半濁点'],small:['小','小文字']};
 function wordCorrect(w,a,p){return w.cells.every(i=>a[i]===p.solution[i]);}
+function kanjiKeyboard(p,review,locked=new Set(),used=new Set()){
+ // Keep every key in place, including given and previously used letters.
+ const letters=[...new Set(p.solution.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
+ const rows=Math.ceil(letters.length/10),cols=Math.ceil(letters.length/rows);
+ const keys=letters.map(ch=>{
+  const fixed=locked.has(ch),entered=used.has(ch);
+  const tag=fixed?' 固定':entered?' 使用中':'';
+  return b(safe(ch),'key:'+ch,'kana-key kanji-key'+(fixed?' fixed-letter':entered?' used-letter':''),
+   'aria-label="'+safe(ch)+tag+'" '+(review||fixed?'disabled':''));
+ }).join('');
+ return '<section class="cross-keyboard kanji-keyboard" aria-label="漢字の候補">'+
+  '<div class="cross-keybar"><strong>漢字入力</strong>'+b('✕ 消去','key:0','cross-erase','aria-label="文字を消す" '+(review?'disabled':''))+'</div>'+
+  '<div class="kanji-tray" style="--key-cols:'+cols+'">'+keys+'</div></section>';
+}
 function nankuroBoard(){
  const {p,s}=game,a=values(),review=!!s.finished,id=nkCode(),locks={...p.given,...s.nkLocked},lockedChars=new Set(Object.values(locks)),used=new Set(a.filter(Boolean));
  const hintWords=game.nkHintCell==null?[]:p.words.filter(w=>w.cells.includes(game.nkHintCell));
@@ -698,14 +749,15 @@ function nankuroBoard(){
   const fixed=nkFixed(num),v=review?p.solution[i]:num===id&&game.nkPending?game.nkPending:a[i],wrong=(review&&s.finished==='abandoned'||s.nkChecked)&&a[i]&&a[i]!==p.solution[i]&&!fixed;
   return b('<span class="nk-number">'+num+'</span><span class="nk-letter">'+(v?safe(v):'')+'</span>','cell:'+i,'nk-cell'+(fixed?' given':'')+(!review&&num===id?' same':'')+(!review&&i===game.selected?' picked':'')+(!fixed&&v?' entered':'')+(wrong?' nk-wrong':'')+(hintCells.has(i)?' nk-hint-target':''),'aria-label="番号'+num+' '+(v?safe(v):'空欄')+(fixed?' 固定':'')+'" '+(review?'disabled':''));
  }).join('');
- const alphabet=gojuon.flat().map(ch=>{
+ const alphabet=p.kanji?'':gojuon.flat().map(ch=>{
   if(!ch)return '<span class="kana-placeholder" aria-hidden="true"></span>';
   if(ch.startsWith('@')){const type=ch.slice(1),[label,name]=kanaTransformInfo[type],enabled=!nkFixed(id)&&!!kanaNext(type,game.nkPending||a[game.selected]);return b(label,'kana-transform:'+type,'kana-key kana-special'+(!enabled?' unused':''),'aria-label="'+name+'" '+(review||!enabled?'disabled':''));}
   return b(safe(ch),'key:'+ch,'kana-key'+(ch==='ー'?' kana-special':'')+(lockedChars.has(ch)?' fixed-letter':used.has(ch)?' used-letter':''),'aria-label="'+ch+'" '+(review?'disabled':''));
  }).join('');
- const hints=game.nkHintCell==null?'':'<aside class="nk-hint-card'+(Math.floor(game.nkHintCell/p.n)>=p.n/2?' nk-hint-top':'')+'" role="status"><div class="nk-hint-head"><strong>番号 '+p.number[game.nkHintCell]+' のヒント</strong>'+b('×','nk-hint-close','nk-hint-close','aria-label="閉じる"')+'</div>'+hintWords.map(w=>'<div class="nk-hint-row"><strong>'+(w.dir==='よこ'?'ヨコ':'タテ')+'</strong><span>'+safe(w.clue)+'</span></div>').join('')+'</aside>';
+ const showReading=p.kanji&&s.nkHintSeen?.[game.nkHintCell]===2;
+ const hints=game.nkHintCell==null?'':'<aside class="nk-hint-card'+(Math.floor(game.nkHintCell/p.n)>=p.n/2?' nk-hint-top':'')+'" role="status"><div class="nk-hint-head"><strong>番号 '+p.number[game.nkHintCell]+' のヒント</strong>'+b('×','nk-hint-close','nk-hint-close','aria-label="閉じる"')+'</div>'+hintWords.map(w=>'<div class="nk-hint-row"><strong>'+(w.dir==='よこ'?'ヨコ':'タテ')+'</strong><span>'+safe(w.clue)+(showReading?'<span class="kanji-reading">読み　'+safe(w.reading)+'</span>':'')+'</span></div>').join('')+'</aside>';
  const max=p.n<=5?470:p.n<=8?520:p.n<=10?560:620;
- return '<div class="nk-area"><div class="nk-board-space"><div class="nk-board" style="--n:'+p.n+';--max:'+max+'px" role="grid" aria-label="ナンクロ盤面">'+cells+'</div>'+hints+'</div><section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>'+b('✕ 消去','key:0','cross-erase',review?'disabled':'')+'</div><div class="kana-tray">'+alphabet+'</div></section></div>';
+ return '<div class="nk-area"><div class="nk-board-space"><div class="nk-board" style="--n:'+p.n+';--max:'+max+'px" role="grid" aria-label="ナンクロ盤面">'+cells+'</div>'+hints+'</div>'+(p.kanji?kanjiKeyboard(p,review,lockedChars,used):'<section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>'+b('✕ 消去','key:0','cross-erase',review?'disabled':'')+'</div><div class="kana-tray">'+alphabet+'</div></section>')+'</div>';
 }
 function crosswordBoard(){
  const p=game.p,s=game.s,a=values(),review=!!s.finished,used=new Set(p.solution.filter(Boolean));
@@ -720,7 +772,7 @@ function crosswordBoard(){
  const puzzle=`<div class="cross-board" style="--cross-columns:${p.n};--cross-rows:${p.rows}" role="group" aria-label="クロスワード盤面">${cells}</div>`;
  const all=p.words.map((w,i)=>({w,i,correct:wordCorrect(w,a,p)}));
  const done=all.filter(({correct})=>correct);
- const row=({w,i,correct})=>b(`<span class="clue-label">${safe(w.label)}</span><span class="clue-text">${safe(w.clue)}${!review&&!correct&&i===game.word&&s.crossHintSeen?.[i]?`<span class="alternate-clue" role="status">別のヒント：${safe(w.alternate)}</span>`:''}</span>${correct?'<span class="solved-check" aria-label="正解">✓</span>':''}`,
+ const row=({w,i,correct})=>b(`<span class="clue-label">${safe(w.label)}</span><span class="clue-text">${safe(w.clue)}${!review&&!correct&&i===game.word&&s.crossHintSeen?.[i]?`<span class="alternate-clue" role="status">別のヒント：${safe(w.alternate)}${p.kanji&&s.crossHintSeen[i]===2?`<span class="kanji-reading">読み　${safe(w.reading)}</span>`:''}</span>`:''}</span>${correct?'<span class="solved-check" aria-label="正解">✓</span>':''}`,
   'word:'+i,'clue-row'+(i===game.word?' current':'')+(correct?' is-solved':''),
   `aria-pressed="${i===game.word}" ${review?'disabled':''}`);
  const group=(dir,label)=>`<section class="clue-group" aria-label="${label}"><h2>${label}</h2><div class="clue-list">${all.filter(({w})=>w.dir===dir).map(row).join('')||'<p class="clue-empty">問題なし</p>'}</div></section>`;
@@ -730,7 +782,7 @@ function crosswordBoard(){
  const completed=done.length?`<div class="clue-completed">${b(`正解済み ${done.length}問 ${game.showCompleted?'▲ 表示':'▼ たたむ'}`,'completed','completed-toggle',`aria-expanded="${game.showCompleted}"`)}</div>`:'';
  const target=game.kanaTarget??game.selected,current=a[target];
  const enabledBases=new Set([...used].map(kanaBase));
- const alphabet=gojuon.flat().map(ch=>{
+ const alphabet=p.kanji?'':gojuon.flat().map(ch=>{
   if(!ch)return '<span class="kana-placeholder" aria-hidden="true"></span>';
   if(ch.startsWith('@')){
    const type=ch.slice(1),[label,name]=kanaTransformInfo[type],enabled=!!kanaNext(type,current);
@@ -739,7 +791,7 @@ function crosswordBoard(){
   const enabled=enabledBases.has(ch);
   return b(safe(ch),'key:'+ch,'kana-key'+(ch==='ー'?' kana-special':'')+(enabled?'':' unused'),`aria-label="${ch}" ${review||!enabled?'disabled':''}`);
  }).join('');
- const keyboard=`<section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>${b('✕ 消去','key:0','cross-erase',`aria-label="文字を消す" ${review?'disabled':''}`)}</div><div class="kana-tray">${alphabet}</div></section>`;
+ const keyboard=p.kanji?kanjiKeyboard(p,review):`<section class="cross-keyboard" aria-label="50音の文字入力"><div class="cross-keybar"><strong>文字入力</strong>${b('✕ 消去','key:0','cross-erase',`aria-label="文字を消す" ${review?'disabled':''}`)}</div><div class="kana-tray">${alphabet}</div></section>`;
  return `<div class="crossword-area"><div class="cross-upper">
  <div class="cross-picture">${puzzle}</div><div class="cross-editor">${tabButtons}<div class="clue-groups">${clueGroups}</div>${completed}${game.hintText?`<p class="tip-message" role="status">${safe(game.hintText)}</p>`:''}</div>
  </div>${keyboard}</div>`;
@@ -947,12 +999,21 @@ function render(){
  dailyRecordOffer();
  document.body.classList.toggle('is-playing',view==='play');
  document.body.dataset.theme=game?.k||'home';
+ document.body.classList.toggle('is-kanji',!!game?.p?.kanji);
  document.body.classList.toggle('nankuro',game?.k==='nankuro');
  document.body.classList.toggle('is-large-cross',!!game?.crossLarge);
  root.innerHTML=view==='home'?overview()+dataClearModal()+updateModal():draw();
  actionFooter();
  refreshNonoGuides();
  adjustClueOverflow();
+ if(game?.k==='cross'&&game.p?.kanji){
+  const editor=root.querySelector('.cross-editor'),row=editor?.querySelector('.clue-row.current');
+  if(row&&row.offsetHeight){
+   const y=row.getBoundingClientRect().top-editor.getBoundingClientRect().top;
+   const tabs=editor.querySelector('.clue-tabs'),pinned=tabs&&getComputedStyle(tabs).position==='sticky'?tabs.offsetHeight:0;
+   if(y+row.offsetHeight>editor.clientHeight)editor.scrollTop+=Math.min(y-pinned-5,y+row.offsetHeight-editor.clientHeight+8);
+  }
+ }
  if(game?.crossLarge&&!game.themePicking){const g=root.querySelector('.clue-groups'),r=g?.querySelector('.clue-row.current');if(g&&r){const y=r.getBoundingClientRect().top-g.getBoundingClientRect().top;if(y<0||y+r.offsetHeight>g.clientHeight)g.scrollTop+=y-5;}}
  if(restoreFocus){
   const x=restoreFocus;restoreFocus=null;
@@ -1002,7 +1063,7 @@ function action(action){
   modal={step:'data-reset-final'};render();return;
  }
  if(view==='home'&&name==='data-reset-confirm'&&modal?.step==='data-reset-final'){
-  const blank={...S.fresh(),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2,unlockBase:1,unlockSchedule:{},dailyRecordConsent:state.dailyRecordConsent??false,dailyRecordLast:state.dailyRecordLast};
+  const blank={...S.fresh(),stockSeen:stockSnapshot(false),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2,unlockBase:1,unlockSchedule:{},dailyRecordConsent:state.dailyRecordConsent??false,dailyRecordLast:state.dailyRecordLast};
   if(!repo.write(blank)){modal=null;render();return;}
   for(const key of Object.keys(state))delete state[key];
   Object.assign(state,blank);
@@ -1031,7 +1092,7 @@ function action(action){
   const n=Number(arg);if(Number.isInteger(n)&&n>=0&&n<unlocked(game.k)&&n!==game.l)begin(game.k,n);return;
  }
  if(!game.p||game.s.finished)return;
- if(name==='wp-hint-close'&&game.k==='wordsearch'){game.wpHintOpen=false;render();return;}
+ if(name==='wp-hint-close'&&WP_KIND(game.k)){game.wpHintOpen=false;render();return;}
  if(name==='wp-set'&&game.k==='skeleton'){wpSet(arg);return;}
  if(name==='wp-erase'&&game.k==='skeleton'){wpSet(0);return;}
  if(name==='undo'){undo();return;}
@@ -1163,7 +1224,7 @@ window.addEventListener('pointermove',resultPointerMove);
 window.addEventListener('pointerup',resultPointerUp);
 window.addEventListener('pointercancel',resultPointerUp);
 root.addEventListener('click',e=>{
- if(game?.k==='wordsearch'&&game.wpHintOpen&&e.target.closest('.wp-hint-backdrop')&&!e.target.closest('.wp-hint-card')){game.wpHintOpen=false;render();return;}
+ if(WP_KIND(game?.k)&&game.wpHintOpen&&e.target.closest('.wp-hint-backdrop')&&!e.target.closest('.wp-hint-card')){game.wpHintOpen=false;render();return;}
  const button=e.target.closest('button[data-a]');if(!button)return;
  if(game?.k==='nono'&&button.dataset.a.startsWith('cell:')&&e.detail>0&&Date.now()-paintEndedAt<750)return;
  restoreFocus=button.dataset.a;
