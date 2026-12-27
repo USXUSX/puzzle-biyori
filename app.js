@@ -1,5 +1,7 @@
 'use strict';
 const {catalog,solved,range}=Puzzles,S=PuzzleStore;
+catalog.nankuro.newBadge=false;
+for(const k of ['skeleton','wordsearch'])catalog[k]={id:k,name:'ことば遊び',theme:'wordplay',newBadge:k==='skeleton',levels:range(WP_LEVELS).map(i=>String(i+1)),get:(i,l)=>WordplayBank[k][l]?.[i]||null,count:l=>WordplayBank[k][l]?.length||0};
 const root=document.querySelector('#main'),status=document.querySelector('#status');
 const headerHome=document.querySelector('#home'),footer=document.querySelector('#game-footer');
 const APP_VERSION=document.querySelector('meta[name="app-version"]')?.content||'';
@@ -53,9 +55,9 @@ const persist=()=>repo.write(state);
 const safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 const b=(label,action,cls='',attr='')=>`<button type="button" class="${cls}" data-a="${action}" ${attr}>${label}</button>`;
 const keyOf=(k,l)=>k+':'+l;
-const clears=k=>state.gameStats[k]?.clears||0;
+const clears=k=>WP_KIND(k)?(state.gameStats.skeleton?.clears||0)+(state.gameStats.wordsearch?.clears||0):state.gameStats[k]?.clears||0;
 const levelCap=k=>catalog[k].levels.length;
-const unlockBase=k=>k==='link'||k==='nankuro'?1:state.unlockBase;
+const unlockBase=k=>k==='link'||k==='nankuro'||WP_KIND(k)?1:state.unlockBase;
 // Adopt the graduated schedule without relocking existing players.
 if(!state.unlockSchedule){
  state.unlockSchedule=Object.fromEntries(Object.keys(catalog).map(k=>{
@@ -65,7 +67,7 @@ if(!state.unlockSchedule){
  persist();
 }
 function unlockProgress(k){
- const cap=levelCap(k),n=clears(k),anchor=state.unlockSchedule?.[k]??{level:unlockBase(k),at:0};
+ const cap=levelCap(k),n=clears(k),anchor=state.unlockSchedule?.[WP_KIND(k)?'skeleton':k]??{level:unlockBase(k),at:0};
  let level=Math.min(cap,Math.max(1,anchor.level)),at=anchor.at;
  while(level<cap&&n>=at+level*10){at+=level*10;level++;}
  return {level,progress:Math.max(0,n-at),need:level*10};
@@ -140,7 +142,7 @@ function largeTilePic(w,i){
  for(let j=0;j<t.solution.length;j++){ctx.fillStyle=t.colors[j];ctx.fillRect(j%t.width,Math.floor(j/t.width),1,1);}
  const url=canvas.toDataURL();tilePicCache.set(key,url);return url;
 }
-const levelOf=k=>Math.min(Math.max(0,state.levels[k]??0),unlocked(k)-1);
+const levelOf=k=>Math.min(Math.max(0,state.levels[WP_KIND(k)?'skeleton':k]??0),unlocked(k)-1);
 const available=(k,l,serial)=>Number.isInteger(l)&&serial>=0&&serial<catalog[k].count(l);
 const firstNono=l=>{const skip=new Set(state.nonoDone?.[l]||[]);return range(catalog.nono.count(l)).find(i=>!skip.has(i))??catalog.nono.count(l);};
 const peekSerial=(k,l)=>state.slots[keyOf(k,l)]?.serial??(k==='nono'?(state.nonoPending?.[l]?.[0]?.serial??firstNono(l)):0);
@@ -154,7 +156,7 @@ function remainingCount(k,l){
 }
 const hasUnanswered=(k,l)=>remainingCount(k,l)>0;
 const playableLevels=k=>range(unlocked(k)).filter(l=>hasUnanswered(k,l));
-const hintLimit=(l,k=game?.k)=>game?.large?3:k==='cross'?5+2*l:k==='nankuro'?(l<2?1:l<5?2:3):3+l;
+const hintLimit=(l,k=game?.k)=>WP_KIND(k)?3:game?.large?3:k==='cross'?5+2*l:k==='nankuro'?(l<2?1:l<5?2:3):3+l;
 function slot(k,l){
  const s=state.slots[keyOf(k,l)]??=(k==='nono'&&state.nonoPending?.[l]?.length?state.nonoPending[l].shift():{serial:k==='nono'?firstNono(l):0,data:null,moves:[],ms:0});
  s.moves??=[];s.redos??=[];s.notes??=[];s.hintsUsed??=0;s.hintStage??={};s.finished??=null;
@@ -175,6 +177,10 @@ const svg=(name,size=27)=>`<svg aria-hidden="true" width="${size}" height="${siz
 const iconBtn=(name,action,title,{disabled=false,count=null}={})=>
  b(svg(name)+(count===null?'':`<span class="count-badge">${count}</span>`),action,'icon-btn',`aria-label="${title}" title="${title}" ${disabled?'disabled':''}`);
 const bigIcon=k=>{
+ if(k==='skeleton'){
+  const chars='あいろはにみかんこすたねももきすいかとらさくまるめ';
+  return '<span class="card-preview wordplay-icon" aria-hidden="true">'+[...chars].map((c,i)=>'<span class="preview-cell '+([5,6,7,15,16,17].includes(i)?'hl':'')+'">'+c+'</span>').join('')+'</span>';
+ }
  if(k==='nankuro'){
   const content=['#','3な','3な','6','9さ','6','1つ','#','4','#','#','7ま','1つ','#','10あ','#','1つ','2','6','9さ','6','5り','#','8も','5り'];
   return '<span class="card-preview preview-nankuro" aria-hidden="true">'+content.map(v=>v==='#'?'<span class="preview-cell blocked"></span>':'<span class="preview-cell"><small>'+v.match(/^\d+/)[0]+'</small><span>'+v.replace(/^\d+/,'')+'</span></span>').join('')+'</span>';
@@ -201,9 +207,9 @@ const bigIcon=k=>{
 function begin(k,l){
  if(view==='play')pause();
  const lv=Math.min(Math.max(0,l),unlocked(k)-1);
- state.levels[k]=lv;if(k==='nono')largeState().mode='normal';if(k==='cross')crossState().mode='normal';
+ state.levels[k]=lv;if(WP_KIND(k)){state.levels.skeleton=lv;state.levels.wordsearch=lv;state.wordplayMode=k;}if(k==='nono')largeState().mode='normal';if(k==='cross')crossState().mode='normal';
  const s=slot(k,lv),p=catalog[k].get(s.serial,lv);
- game={k,l:lv,s,p,selected:p?(k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:k==='nankuro'?p.number.findIndex((id,i)=>id&&!p.givens[i]&&!s.nkLocked?.[id]):0):-1,word:0,ink:1,highlightDigit:0,hintMark:-1,hintText:'',unlockNew:0,showCompleted:false,clueDirection:k==='cross'&&p?.words.length>6?p.words[0].dir:'both'};
+ game={k,l:lv,s,p,selected:p?(k==='sudoku'?p.givens.findIndex(v=>!v):(k==='cross'||k==='skeleton')?p.words[0].cells[0]:k==='nankuro'?p.number.findIndex((id,i)=>id&&!p.givens[i]&&!s.nkLocked?.[id]):0):-1,word:0,ink:1,highlightDigit:0,hintMark:-1,hintText:'',unlockNew:0,showCompleted:false,clueDirection:k==='cross'&&p?.words.length>6?p.words[0].dir:'both'};
  view='play';modal=null;session={touched:false,last:null};
  persist();render();
 }
@@ -217,6 +223,7 @@ function navigate(to){
 }
 function values(){
  if(!game)return [];
+ if(WP_KIND(game.k))return wpValues();
  return game.s.data??(game.k==='sudoku'?game.p.givens:game.k==='nankuro'?nkInitial():game.k==='link'?game.p.ends.map(()=>[]):Array(game.p.solution.length).fill(0));
 }
 // 盤面操作を始めた時点から、同じ問題の進行状況を1件に集約して記録する。
@@ -227,6 +234,7 @@ function recordPlay(result='playing'){
  let rec=state.playRecords.find(x=>x.id===s.playKey);
  if(!rec){
   rec={id:s.playKey,kind:k,difficulty:l+1,puzzleSerial:s.serial,startedAt:now,updatedAt:now,elapsedMs:0,hintsUsed:0,result:'playing'};
+  if(WP_KIND(k))rec.mode=k;
   if(game.large)Object.assign(rec,{mode:'large',work:game.work+1,tile:game.tile+1});
   if(game.crossLarge)Object.assign(rec,{mode:'large',theme:crossThemes[game.crossTheme]});
   state.playRecords.push(rec);
@@ -253,7 +261,7 @@ function savedMove(before,after){
 }
 function finishCheck(){
  const {p,k,s,l}=game;
- if(s.finished||!s.data||!solved(p,s.data,k))return false;
+ if(s.finished||!s.data||!(WP_KIND(k)?wpSolved(p,s.data,k):solved(p,s.data,k)))return false;
  s.finished='solved';
  state.gameStats[k]??={clears:0};
  const levelBefore=unlocked(k);
@@ -357,12 +365,12 @@ function undo(){
   next.data[i]=old;m={before:next,after:prev};
  }
  s.redos.push(m);applySnapshot(m.before);game.kanaTarget=null;game.linkSelected=null;
- game.hintText='';activity(false);if(game.k==='nankuro'&&finishCheck())return;persist();render();
+ game.hintText='';game.wpHintOpen=false;activity(false);if(game.k==='nankuro'&&finishCheck())return;persist();render();
 }
 function redo(){
  const s=game.s;if(s.finished||!s.redos.length)return;
  const m=s.redos.pop();s.moves.push(m);applySnapshot(m.after);game.kanaTarget=null;game.linkSelected=null;
- activity(false);if(finishCheck())return;persist();render();
+ game.wpHintOpen=false;activity(false);if(finishCheck())return;persist();render();
 }
 function changed(){
  const {s,p,k}=game;
@@ -370,9 +378,9 @@ function changed(){
  return !!s.notes.some(Boolean)||!!s.data?.some((v,i)=>v!==(k==='sudoku'?p.givens[i]:0));
 }
 function restart(){
- const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};delete s.nkLocked;delete s.nkHintSeen;delete s.nkChecked;s.finished=null;s.ms=0;s.playKey=null;
+ const {s,k,p}=game;if(s.playKey)recordPlay('restarted');s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};delete s.nkLocked;delete s.nkHintSeen;delete s.nkChecked;delete s.wpHintTarget;game.wpHintOpen=false;s.finished=null;s.ms=0;s.playKey=null;
  game.nkPending=null;game.nkHintCell=null;game.hintText='';game.hintMark=-1;game.highlightDigit=0;game.kanaTarget=null;game.linkSelected=null;game.nonoFocus=-1;
- game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):k==='cross'?p.words[0].cells[0]:k==='nankuro'?p.number.findIndex((id,i)=>id&&!p.givens[i]):0;
+ game.word=0;game.selected=k==='sudoku'?p.givens.findIndex(v=>!v):(k==='cross'||k==='skeleton')?p.words[0].cells[0]:k==='nankuro'?p.number.findIndex((id,i)=>id&&!p.givens[i]):0;
  session={touched:false,last:null};persist();render();
 }
 function abandon(){
@@ -385,7 +393,7 @@ function next(){
  if(game.large){beginLarge(game.work);return;}
  if(game.crossLarge){nextCrossLarge();return;}
  if(k==='nono'){const done=((state.nonoDone??={})[l]??=[]);if(!done.includes(s.serial))done.push(s.serial);delete state.slots[keyOf(k,l)];persist();begin(k,l);return;}
- s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};delete s.nkLocked;delete s.nkHintSeen;delete s.nkChecked;s.finished=null;s.ms=0;s.playKey=null;
+ s.serial++;s.data=null;s.notes=[];s.moves=[];s.redos=[];s.hintsUsed=0;s.hintStage={};s.crossHintSeen={};delete s.nkLocked;delete s.nkHintSeen;delete s.nkChecked;delete s.wpHintTarget;game.wpHintOpen=false;s.finished=null;s.ms=0;s.playKey=null;
  persist();begin(k,l);
 }
 function select(i){
@@ -451,6 +459,7 @@ function nextNonogramHint(){
 function hint(){
  if(!game||!game.p||game.k==='sudoku'||game.s.finished)return;
  const s=game.s;
+ if(WP_KIND(game.k)){wpHint();return;}
  if(game.k==='nankuro'){nkHint();return;}
  if(game.k==='cross'){
   const w=game.p.words[game.word];s.crossHintSeen??={};
@@ -514,7 +523,7 @@ function cellPaint(p,i){
 }
 const barProgress=k=>{const q=unlockProgress(k);return `<span class="progress-line"><span style="width:${Math.min(100,q.progress/q.need*100)}%"></span></span>`;};
 function overview(){
- return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).map(p=>
+ return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).filter(p=>p.id!=='wordsearch').map(p=>
  `<button type="button" class="game-card ${p.theme}" data-a="open:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回">
  <span class="card-art">${bigIcon(p.id)}${p.newBadge?'<span class="card-new">New!</span>':''}</span>
  <span class="card-content"><span class="card-label">${p.name}</span>
@@ -530,11 +539,11 @@ function headerInfo(){
   'level-choice'+(locked?' locked':empty?' exhausted':'')+(selected?' active':''),
   `aria-label="難易度${n}${locked?' 未開放':empty?' 問題なし':''}" aria-pressed="${selected}" ${locked?'disabled':''}`);
  }).join('');
- const mode=ext?(modeReady?'<div class="large-mode"><div class="difficulty-caption">モード</div><div class="mode-segment">'+b('通常','mode:normal',large||crossLarge?'':'active','aria-pressed="'+!(large||crossLarge)+'"')+b('大作','mode:large',large||crossLarge?'active':'','aria-pressed="'+(large||crossLarge)+'"')+'</div></div>':'<div class="large-mode mission-mode"><div class="large-mission"><span>難易度10をあと'+(10-modeDone)+'回</span><span>クリアで大作モード</span></div></div>'):'';
+ const mode=WP_KIND(k)?wpModeButtons(k):ext?(modeReady?'<div class="large-mode"><div class="difficulty-caption">モード</div><div class="mode-segment">'+b('通常','mode:normal',large||crossLarge?'':'active','aria-pressed="'+!(large||crossLarge)+'"')+b('大作','mode:large',large||crossLarge?'active':'','aria-pressed="'+(large||crossLarge)+'"')+'</div></div>':'<div class="large-mode mission-mode"><div class="large-mission"><span>難易度10をあと'+(10-modeDone)+'回</span><span>クリアで大作モード</span></div></div>'):'';
  const choices=crossLarge?crossThemeChoices():large?'<div class="levels-panel two-level-rows work-panel"><div class="difficulty-caption">作品選択</div><div class="level-choices work-choices">'+LargeWorks.map((_,i)=>b(String(i+1),'work:'+i,'level-choice work-choice'+(i===game.work?' active':'')+(workDone(i)?' work-done':''),'aria-pressed="'+(i===game.work)+'" aria-label="作品'+(i+1)+(workDone(i)?' 完成':'')+'"')).join('')+'</div></div>':'<div class="levels-panel'+(cap>5?' two-level-rows':'')+'"><div class="difficulty-caption">難易度<span class="'+(remaining?'level-remaining':'level-empty-guide')+'">'+(remaining?'残り '+remaining+' 問':'− 問題なし')+'</span></div><div class="level-choices" aria-label="難易度を選ぶ">'+levelButtons+'</div></div>';
- return `<section class="game-mast${ext?' nono-extended'+(k==='cross'?' cross-extended':''):''}">
+ return `<section class="game-mast${WP_KIND(k)?' wordplay-mast':''}${ext?' nono-extended'+(k==='cross'?' cross-extended':''):''}">
  <div class="mast-identity"><div class="game-heading">
- <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(crossLarge?'ことば':game.p?.theme||'ことば')}</span><h1>${crossLarge?'クロスワード':catalog[k].name}</h1></div>
+ <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':safe(crossLarge||WP_KIND(k)?'ことば':game.p?.theme||'ことば')}</span><h1>${crossLarge?'クロスワード':catalog[k].name}</h1></div>
  <div class="achievement"><strong>クリア ${clears(k)} 回</strong>${levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+unlockProgress(k).progress+' / '+unlockProgress(k).need+'</span>'+barProgress(k)}</div>
  </div></div>
  ${mode}${choices}
@@ -549,7 +558,7 @@ function actionFooter(){
  }
  const locked=!!game.s.finished||!!game.themePicking,preparing=!game.p;
  const hintControl=game.k==='sudoku'?iconBtn('hint','hint','ヒントはありません',{disabled:true}):
-  iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.k!=='nankuro'&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
+  iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.k!=='nankuro'&&game.k!=='wordsearch'&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
  footer.innerHTML=`<div class="bottom-actions">
  ${iconBtn('home','home','メニューへ')}
  ${iconBtn('undo','undo','戻す',{disabled:locked||preparing||!game.s.moves.length})}
@@ -886,7 +895,7 @@ function draw(){
  <p>ほかの難易度は、いつもどおり遊べます。</p>
  ${b('ホームへ','home','preparing-home')}
  </div></section>`;
- const board=game.k==='sudoku'?sudokuBoard():game.k==='nono'?nonoBoard():game.k==='link'?linkBoard():game.k==='nankuro'?nankuroBoard():crosswordBoard();
+ const board=game.k==='skeleton'?wpSkeletonBoard():game.k==='wordsearch'?wpSearchBoard():game.k==='sudoku'?sudokuBoard():game.k==='nono'?nonoBoard():game.k==='link'?linkBoard():game.k==='nankuro'?nankuroBoard():crosswordBoard();
  return `${headerInfo()}<div class="game-stage">${board}</div>${resultPanel()}${resetModal()}`;
 }
 function adjustClueOverflow(){
@@ -964,10 +973,11 @@ function action(action){
   modal=null;game=null;session=null;restoreFocus=null;render();return;
  }
  if(name==='random'&&view==='home'){randomPlay();return;}
- if(name==='open'&&catalog[arg]){if(arg==='nono')openNono();else if(arg==='cross')openCross();else begin(arg,levelOf(arg));return;}
+ if(name==='open'&&catalog[arg]){if(arg==='nono')openNono();else if(arg==='cross')openCross();else if(WP_KIND(arg)){const k=WP_KIND(state.wordplayMode)?state.wordplayMode:'skeleton';begin(k,levelOf(k));}else begin(arg,levelOf(arg));return;}
  if(view==='play'&&game?.themePicking&&!['theme','theme-close','mode','theme-open'].includes(name))return;
  if(name==='cancel'||name==='reset'||name==='restart'||name==='abandon'||name==='confirm'){handleModal(name);return;}
  if(view!=='play'||!game)return;
+ if(name==='wp-mode'&&WP_KIND(game.k)&&WP_KIND(arg)){if(game.k!==arg)begin(arg,game.l);return;}
  if(name==='mode'&&game.k==='cross'&&crossReady()){if(arg==='large'&&!game.crossLarge)enterCrossLarge();if(arg==='normal'&&game.crossLarge)begin('cross',levelOf('cross'));return;}
  if(game.crossLarge){
   if(name==='theme-open'){pause();game.themePicking=true;render();return;}
@@ -985,6 +995,9 @@ function action(action){
   const n=Number(arg);if(Number.isInteger(n)&&n>=0&&n<unlocked(game.k)&&n!==game.l)begin(game.k,n);return;
  }
  if(!game.p||game.s.finished)return;
+ if(name==='wp-hint-close'&&game.k==='wordsearch'){game.wpHintOpen=false;render();return;}
+ if(name==='wp-set'&&game.k==='skeleton'){wpSet(arg);return;}
+ if(name==='wp-erase'&&game.k==='skeleton'){wpSet(0);return;}
  if(name==='undo'){undo();return;}
  if(name==='redo'){redo();return;}
  if(name==='hint'){game.kanaTarget=null;hint();return;}
@@ -1003,6 +1016,7 @@ function action(action){
  }
  if(name==='cell'){
   const i=Number(arg);
+  if(game.k==='skeleton'){wpSelect(i);return;}
   if(game.k==='nankuro'){if(game.p.number[i]){game.nkPending=null;game.selected=i;render();}return;}
   if(game.k==='nono'){game.nonoFocus=i;updateCell(i,values()[i]===game.ink?0:game.ink);return;}
   select(i);return;
@@ -1104,14 +1118,15 @@ function resultPointerMove(e){
  game.panelPos={x,y};
 }
 function resultPointerUp(e){if(dragResult?.id===e.pointerId)dragResult=null;}
-root.addEventListener('pointerdown',e=>{linkPointerDown(e);paintBegin(e);resultPointerDown(e);});
-root.addEventListener('pointermove',e=>{linkPointerMove(e);paintMove(e);});
-root.addEventListener('pointerup',e=>{linkPointerFinish(e);paintFinish(e);});
-root.addEventListener('pointercancel',e=>{linkPointerFinish(e);paintFinish(e);});
+root.addEventListener('pointerdown',e=>{wpPointerDown(e);linkPointerDown(e);paintBegin(e);resultPointerDown(e);});
+root.addEventListener('pointermove',e=>{wpPointerMove(e);linkPointerMove(e);paintMove(e);});
+root.addEventListener('pointerup',e=>{wpPointerFinish(e);linkPointerFinish(e);paintFinish(e);});
+root.addEventListener('pointercancel',e=>{wpPointerFinish(e,true);linkPointerFinish(e);paintFinish(e);});
 window.addEventListener('pointermove',resultPointerMove);
 window.addEventListener('pointerup',resultPointerUp);
 window.addEventListener('pointercancel',resultPointerUp);
 root.addEventListener('click',e=>{
+ if(game?.k==='wordsearch'&&game.wpHintOpen&&e.target.closest('.wp-hint-backdrop')&&!e.target.closest('.wp-hint-card')){game.wpHintOpen=false;render();return;}
  const button=e.target.closest('button[data-a]');if(!button)return;
  if(game?.k==='nono'&&button.dataset.a.startsWith('cell:')&&e.detail>0&&Date.now()-paintEndedAt<750)return;
  restoreFocus=button.dataset.a;
