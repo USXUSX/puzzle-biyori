@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const bank=require('./kanji-nankuro.js');
 const {dictionary,extra,build}=require('./make-kanji-nankuro.cjs');
 assert.deepEqual(bank,build());
-assert.deepEqual(bank.map(q=>q.length),[0,0,2,2,2,2,2,2]);
+assert.deepEqual(bank.map(q=>q.length),[0,0,4,2,2,2,2,2]);
 const vocabulary=[...dictionary.keys(),...extra];
 assert.equal(new Set(vocabulary).size,vocabulary.length);
 
