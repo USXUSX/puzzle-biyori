@@ -1604,3 +1604,6 @@ body:has(.clear-bar) :is(.sudoku-board,.nono-grid,.cross-board,.nk-board,.link-b
 .trial body[data-theme=home] .preview-nankuro .preview-cell{font-size:clamp(7px,1.7vw,13px)}
 .trial body[data-theme=home] .preview-nankuro .preview-cell small{font-size:clamp(4px,.8vw,7px)}
 .trial body:has(.clear-bar) .cross-keyboard button:disabled{background:#f4f6f6!important;color:#52646c!important;opacity:.45!important;border-color:#ccd6d6!important;box-shadow:none}
+
+.trial .trial-controls button:disabled{opacity:.48;cursor:default}
+.trial .mode-segment button:disabled::after{content:"🔒";font-size:.65em}

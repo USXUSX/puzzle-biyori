@@ -1,8 +1,8 @@
 'use strict';
 const {catalog,solved,range}=Puzzles,S=PuzzleStore;
 catalog.nankuro.newBadge=false;
-for(const k of ['skeleton','wordsearch'])catalog[k]={id:k,name:'ことば遊び',theme:'wordplay',newBadge:k==='skeleton',levels:range(WP_LEVELS).map(i=>String(i+1)),get:(i,l)=>WordplayBank[k][l]?.[i]||null,count:l=>WordplayBank[k][l]?.length||0};
-if(PlayUI.enabled){
+for(const k of ['skeleton','wordsearch'])catalog[k]={id:k,name:'ことば遊び',theme:'wordplay',newBadge:false,levels:range(WP_LEVELS).map(i=>String(i+1)),get:(i,l)=>WordplayBank[k][l]?.[i]||null,count:l=>WordplayBank[k][l]?.length||0};
+{
  const original=catalog.wordsearch.get;
  catalog.wordsearch.get=(i,l)=>{
   const p=original(i,l);
@@ -38,7 +38,6 @@ async function checkForUpdate(){
  try{return await versionRequest;}finally{versionRequest=null;}
 }
 let storage;try{storage=localStorage}catch{}
-const squareTestEnabled=()=>PlayUI.enabled;
 const testRepo={
  getItem:key=>storage.getItem('trial/'+key),
  setItem:(key,value)=>storage.setItem('trial/'+key,value)
@@ -70,6 +69,7 @@ function cardStock(k,previous=false){
   total+=catalog[kind].count(l)-(previous?mix.length(kind,l):0);
  });
  if(k==='cross')total+=Puzzles.largeCrossBank.length;
+ if(!previous&&(k==='nono'||k==='link'))total+=PlayUI.stock.reduce((a,b)=>a+b,0);
  if(k==='nono')for(const work of LargeWorks)total+=work.puzzles.length;
  return total;
 }
@@ -222,11 +222,12 @@ const playableLevels=k=>range(unlocked(k)).filter(l=>hasUnanswered(k,l));
 function homeHasQuestions(k){
  if(WP_KIND(k))return ['skeleton','wordsearch'].some(m=>playableLevels(m).length>0);
  if(playableLevels(k).length)return true;
+ if(['link','nono'].includes(k)&&unlocked(k)>=5&&PlayUI.hasStock(k,0))return true;
  if(k==='nono'&&largeReady())return LargeWorks.some((_,w)=>!workDone(w));
  if(k==='cross'&&crossReady())return crossThemes.some((_,t)=>crossRemaining(t)>0);
  return false;
 }
-const hintLimit=(l,k=game?.k)=>PlayUI.enabled&&k==='link'&&game?.p?.ends?game.p.ends.length-1:WP_KIND(k)?3:game?.large?3:k==='cross'?5+2*l:k==='nankuro'?(l<2?1:l<5?2:3):3+l;
+const hintLimit=(l,k=game?.k)=>k==='link'&&game?.p?.ends?game.p.ends.length-1:WP_KIND(k)?3:game?.large?3:k==='cross'?5+2*l:k==='nankuro'?(l<2?1:l<5?2:3):3+l;
 function slot(k,l){
  const s=state.slots[keyOf(k,l)]??=(k==='nono'&&state.nonoPending?.[l]?.length?state.nonoPending[l].shift():{serial:k==='nono'?firstNono(l):0,data:null,moves:[],ms:0});
  s.moves??=[];s.redos??=[];s.notes??=[];s.hintsUsed??=0;s.hintStage??={};s.finished??=null;
@@ -428,7 +429,7 @@ function updateCell(i,v,{note=false}={}){
     game.selected=p.words[nextWord].cells.find(j=>!aNow[j])??p.words[nextWord].cells[0];
     restoreFocus='cell:'+game.selected;
    }
-  }else if(v&&pos>=0&&(PlayUI.enabled||pos+1<cells.length)){game.selected=PlayUI.enabled?(cells.slice(pos+1).concat(cells.slice(0,pos)).find(j=>!aNow[j])??i):cells[pos+1];restoreFocus='cell:'+game.selected;}
+  }else if(v&&pos>=0){game.selected=(cells.slice(pos+1).concat(cells.slice(0,pos)).find(j=>!aNow[j])??i);restoreFocus='cell:'+game.selected;}
  }
  persist();render();
 }
@@ -562,8 +563,7 @@ function hint(){
    persist();render();return;
   }
   if(s.hintsUsed>=hintLimit(game.l)){game.hintText='答えの表示回数は残っていません。';render();return;}
-  if(PlayUI.enabled){revealCrossAnswer(game.word);return;}
-  modal={step:'cross-answer',word:game.word};render();return;
+  revealCrossAnswer(game.word);return;
  }
  if(s.hintsUsed>=hintLimit(game.l))return;
  if(game.k==='link'){linkHint();return;}
@@ -602,18 +602,19 @@ const colorPalettes={
 };
 function cellPaint(p,i){
  if(p.colors?.[i])return p.colors[i];
- if(PlayUI.enabled&&p.title==='小さなヨット')return i>=35?'#bc6045':i%7===3?'#9b652f':'#357cae';
+ if(p.title==='小さなヨット')return i>=35?'#bc6045':i%7===3?'#9b652f':'#357cae';
  const palette=colorPalettes[p.title]||['#648d9e','#b4a36a','#7da681'];
  const w=p.width||p.n,row=Math.floor(i/w);
  return palette[Math.min(palette.length-1,Math.floor(row/Math.max(1,(p.height||p.n)/palette.length)))];
 }
 const barProgress=k=>{const q=unlockProgress(k);return `<span class="progress-line"><span style="width:${Math.min(100,q.progress/q.need*100)}%"></span></span>`;};
-function squareTestCard(){
- if(!squareTestEnabled())return '';
- return '<button type="button" class="game-card square-test" data-a="square-test" aria-label="四角わけ"><span class="card-art"><svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" fill="#fffdf5"/><path d="M28 6V94M50 6V94M72 6V94M6 28H94M6 50H94M6 72H94" stroke="#94b8ac"/><path d="M6 6H94V94H6ZM28 6V72M72 6V72M28 50H72M6 72H94" stroke="currentColor" stroke-width="3" fill="none"/><g font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold"><text x="17" y="46">3</text><text x="39" y="24">4</text><text x="83" y="68">3</text><text x="61" y="68">2</text><text x="61" y="90">4</text></g></svg></span><span class="card-content"><span class="card-label">四角わけ</span><span class="card-foot"><span class="clear-score">クリア <strong>'+PlayUI.score('square')+'</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span></span></button>';
+function squareCard(){
+ const ready=PlayUI.enabled||[0,1,2].some(m=>(!m||PlayUI.levelFor('square',0)>=m+3)&&PlayUI.hasStock('square',m));
+ const notice=!ready?'<span class="card-wait">問題待ち</span>':PlayUI.score('square')?'':'<span class="card-new">New!</span>';
+ return '<button type="button" class="game-card square-test" data-a="square-test" aria-label="四角わけ"><span class="card-art"><svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" fill="#fffdf5"/><path d="M28 6V94M50 6V94M72 6V94M6 28H94M6 50H94M6 72H94" stroke="#94b8ac"/><path d="M6 6H94V94H6ZM28 6V72M72 6V72M28 50H72M6 72H94" stroke="currentColor" stroke-width="3" fill="none"/><g font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold"><text x="17" y="46">3</text><text x="39" y="24">4</text><text x="83" y="68">3</text><text x="61" y="68">2</text><text x="61" y="90">4</text></g></svg>'+notice+'</span><span class="card-content"><span class="card-label">四角わけ</span><span class="card-foot"><span class="clear-score">クリア <strong>'+PlayUI.score('square')+'</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span></span></button>';
 }
 function kanjiTestCard(){
- if(!squareTestEnabled())return '';
+ if(!PlayUI.enabled)return '';
  return b('<span class="card-art"><span class="kmark">花</span></span><span class="card-content"><span class="card-label">漢字パズル</span><span class="card-foot"><span class="clear-score">クリア <strong>'+PlayUI.score('kanji')+'</strong> 回</span><span class="card-arrow">→</span></span></span>','sample:kanji','game-card kanji-test');
 }
 function overview(){
@@ -627,7 +628,7 @@ function overview(){
  <span class="card-content"><span class="card-label">${p.name}</span>
  <span class="card-foot"><span class="clear-score">クリア <strong>${total}</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span>
  </span></button>`;
- }).join('')}${squareTestCard()}${kanjiTestCard()}</section>`;
+ }).join('')}${squareCard()}${kanjiTestCard()}</section>`;
 }
 function headerInfo(){
  const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),large=!!game.large,crossLarge=!!game.crossLarge,ext=(k==='nono'||k==='cross')&&levelNow===10,modeReady=ext&&(k==='cross'?crossReady():largeReady()),modeDone=ext?(k==='cross'?crossState().challengeDone:largeState().challengeDone):0,states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
@@ -638,39 +639,26 @@ function headerInfo(){
   'level-choice'+(locked?' locked':empty?' exhausted':'')+(selected?' active':''),
   `aria-label="難易度${n}${locked?' 未開放':empty?' 問題なし':''}" aria-pressed="${selected}" ${locked?'disabled':''}`);
  }).join('');
- const extra=PlayUI.enabled&&['link','nono'].includes(k);
+ const extra=['link','nono'].includes(k)&&levelNow>=5;
  const mode=extra?(k==='link'?PlayUI.modes(['通常','しかけ'],0,['data-a="mode:normal"','data-a="sample:link"']):
-  PlayUI.modes(['通常','大作','カラー'],large?1:0,['data-a="mode:normal"','data-a="mode:large"','data-a="sample:nono"'])):WP_KIND(k)?wpModeButtons(k):ext?(modeReady?'<div class="large-mode"><div class="difficulty-caption">モード</div><div class="mode-segment">'+b('通常','mode:normal',large||crossLarge?'':'active','aria-pressed="'+!(large||crossLarge)+'"')+b('大作','mode:large',large||crossLarge?'active':'','aria-pressed="'+(large||crossLarge)+'"')+'</div></div>':'<div class="large-mode mission-mode"><div class="large-mission"><span>難易度10をあと'+(10-modeDone)+'回</span><span>クリアで大作モード</span></div></div>'):'';
+  PlayUI.modes(['通常','大作','カラー'],large?1:0,['data-a="mode:normal"',largeReady()?'data-a="mode:large"':'disabled title="難易度10を10回クリアで開放"','data-a="sample:nono"'])):WP_KIND(k)?wpModeButtons(k):ext?(modeReady?'<div class="large-mode"><div class="difficulty-caption">モード</div><div class="mode-segment">'+b('通常','mode:normal',large||crossLarge?'':'active','aria-pressed="'+!(large||crossLarge)+'"')+b('大作','mode:large',large||crossLarge?'active':'','aria-pressed="'+(large||crossLarge)+'"')+'</div></div>':'<div class="large-mode mission-mode"><div class="large-mission"><span>難易度10をあと'+(10-modeDone)+'回</span><span>クリアで大作モード</span></div></div>'):'';
  const choices=crossLarge?crossThemeChoices():large?'<div class="levels-panel two-level-rows work-panel"><div class="difficulty-caption">作品選択</div><div class="level-choices work-choices">'+LargeWorks.map((_,i)=>b(String(i+1),'work:'+i,'level-choice work-choice'+(i===game.work?' active':'')+(workDone(i)?' work-done':''),'aria-pressed="'+(i===game.work)+'" aria-label="作品'+(i+1)+(workDone(i)?' 完成':'')+'"')).join('')+'</div></div>':'<div class="levels-panel'+(cap>5?' two-level-rows':'')+'"><div class="difficulty-caption">難易度<span class="'+(remaining?'level-remaining':'level-empty-guide')+'">'+(remaining?'残り '+remaining+' 問':'− 問題なし')+'</span></div><div class="level-choices" aria-label="難易度を選ぶ">'+levelButtons+'</div></div>';
- if(PlayUI.enabled){
   const left=crossLarge?crossRemaining(game.crossTheme):large?LargeWorks[game.work].puzzles.filter((_,i)=>!largeSolved(game.work,i)).length:remaining;
   return PlayUI.heading(crossLarge?'クロスワード':catalog[k].name,clears(k)+PlayUI.score(k),mode,choices,left);
- }
- return `<section class="game-mast${WP_KIND(k)?' wordplay-mast':''}${ext?' nono-extended'+(k==='cross'?' cross-extended':''):''}">
- <div class="mast-identity"><div class="game-heading">
- <div class="game-name"><span class="game-category">${k==='sudoku'?'数字':k==='nono'?'絵をつくる':k==='link'?'線をつなぐ':game.p?.kanji?'漢字':safe(crossLarge||WP_KIND(k)?'ことば':game.p?.theme||'ことば')}</span><h1>${crossLarge?'クロスワード':catalog[k].name}</h1></div>
- <div class="achievement"><strong>クリア ${clears(k)+PlayUI.score(k)} 回</strong>${levelNow===levelCap(k)?'<span>全難易度 開放済み</span>':'<span>次の開放 '+unlockProgress(k).progress+' / '+unlockProgress(k).need+'</span>'+barProgress(k)}</div>
- </div></div>
- ${mode}${choices}
- </section>`;
 }
 function actionFooter(){
  footer.hidden=false;
  if(view!=='play'||!game){
   const date=new Date().toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',weekday:'short'});
-  if(PlayUI.enabled){
-   const gear='<svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="3.4"/><path d="M'+range(8).flatMap(i=>[[-.5,8],[-.27,8],[-.19,10.5],[.19,10.5],[.27,8]].map(([d,r])=>{
+  const gear='<svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="3.4"/><path d="M'+range(8).flatMap(i=>[[-.5,8],[-.27,8],[-.19,10.5],[.19,10.5],[.27,8]].map(([d,r])=>{
     const a=(i+d)*Math.PI/4;return (12+r*Math.cos(a)).toFixed(2)+' '+(12+r*Math.sin(a)).toFixed(2);
    })).join('L')+'Z"/></svg>';
    footer.innerHTML='<div class="home-footer-inner"><span class="home-footer-date">'+date+'</span>'+b(gear,'home-settings','header-reload','aria-label="設定"')+'</div>';
-   return;
-  }
-  footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}${b('設定','home-settings','home-data-reset','aria-label="設定"')}</div>`;
   return;
  }
  if(useClearBar()){
   const title=game.k==='nono'&&!game.large?safe(game.p.displayTitle||game.p.title):'';
-  const note=game.largeJustUnlocked?'大作モード開放！':game.unlockNew===10&&['cross','nono'].includes(game.k)?
+  const note=game.unlockNew===5&&game.k==='link'?'しかけ 開放！':game.unlockNew===5&&game.k==='nono'?'カラー 開放！':game.largeJustUnlocked?'大作モード開放！':game.unlockNew===10&&['cross','nono'].includes(game.k)?
    ((game.k==='nono'?largeReady():crossReady())?'難易度10・大作開放！':'難易度10開放！ 10回クリアで大作へ'):
    game.unlockNew?'難易度 '+game.unlockNew+' 開放！':'';
   footer.innerHTML=`<div class="clear-bar">${b(svg('home',32),'home','bar-home','aria-label="ホーム"')}
@@ -917,7 +905,7 @@ function linkHint(){
  if(finishCheck())return;persist();render();
 }
 function useClearBar(){
- return game?.p&&!game.themePicking&&game.s.finished==='solved'&&(!game.large||game.showResult)&&squareTestEnabled();
+ return game?.p&&!game.themePicking&&game.s.finished==='solved'&&(!game.large||game.showResult);
 }
 function resultPanel(){
  if(useClearBar())return '';
@@ -932,12 +920,11 @@ function resultPanel(){
  ${alert}
  ${largeNotice}
  ${pictureName}
- <div class="result-actions">${PlayUI.enabled?b(svg('home',32),'home','result-home','aria-label="ホーム"'):b('ホームへ','home','result-home')}${b(game.large?'区画選択へ':'次の問題へ →','next','next-btn')}</div>
+ <div class="result-actions">${b(svg('home',32),'home','result-home','aria-label="ホーム"')}${b(game.large?'区画選択へ':'次の問題へ →','next','next-btn')}</div>
  </div></aside>`;
 }
 function resetModal(){
  if(!modal)return '';
- if(modal.step==='cross-answer')return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title"><h2 id="modal-title">答えを表示しますか？</h2><p>ヒントを1回使います。</p><div class="modal-options">${b('はい','cross-answer-yes','modal-option primary-option')}${b('いいえ','cross-answer-no','modal-option secondary-option')}</div></section></div>`;
  const first=modal.step==='select';
  return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
  <h2 id="modal-title">${first?'この問題をどうしますか？':modal.action==='restart'?'最初からやり直しますか？':game.large?'区画選択に戻りますか？':game.crossLarge?'テーマ選択に戻りますか？':'正解を表示して終わりますか？'}</h2>
@@ -947,10 +934,6 @@ function resetModal(){
  ${b('戻る','cancel','modal-cancel')}</div>
  </section></div>`;
 }
-const RECORD_RECEIVER='https://puzzle-biyori-records.usxusx.chatgpt.site/api/records';
-const RECORD_DEVICE_KEY='puzzle-biyori/record-device',RECORD_CODE_KEY='puzzle-biyori/record-code';
-let dailySend=null;
-function recordCode(){try{return storage?.getItem(RECORD_CODE_KEY)||'';}catch{return '';}}
 function dailyRecordOffer(){
  if(PlayUI.enabled)return;
  if(view==='home'&&!modal&&state.dailyRecordConsent==null&&recordCode())modal={step:'record-daily'};
@@ -979,38 +962,12 @@ function updateModal(){
   }else{
   const code=recordCode(),on=state.dailyRecordConsent===true&&!!code;
   content='<p>プレイ記録の自動送信：<strong>'+(on?'有効':code?'停止中':'未登録')+'</strong></p>';
-  buttons=(code?b(on?'自動送信を停止':'自動送信を有効にする',on?'record-daily-no':'record-daily-settings','modal-option secondary-option'):'')+b(code?'登録コードを変更':'登録コードを登録','record-code-open','modal-option')+b('テストモードを'+(squareTestEnabled()?'オフ':'オン')+'にする','record-square-toggle','modal-option')+b('データ初期化','data-reset','modal-option secondary-option')+b('閉じる','record-close','modal-cancel');
+  buttons=(code?b(on?'自動送信を停止':'自動送信を有効にする',on?'record-daily-no':'record-daily-settings','modal-option secondary-option'):'')+b(code?'登録コードを変更':'登録コードを登録','record-code-open','modal-option')+b('テストモードを'+(PlayUI.enabled?'オフ':'オン')+'にする','record-square-toggle','modal-option')+b('データ初期化','data-reset','modal-option secondary-option')+b('閉じる','record-close','modal-cancel');
  }
  }
  return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet data-reset-modal" role="dialog" aria-modal="true" aria-labelledby="record-title"><h2 id="record-title">${heading}</h2>${content}<div class="modal-options">${buttons}</div></section></div>`;
 }
 function reloadNow(){persist();window.location.reload();}
-async function postPlayRecords(code){
- let deviceId=storage.getItem(RECORD_DEVICE_KEY);
- if(!deviceId){deviceId=crypto.randomUUID();storage.setItem(RECORD_DEVICE_KEY,deviceId);}
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
- let response;
- try{
-  response=await fetch(RECORD_RECEIVER,{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify({deviceId,records:state.playRecords.map(({difficultyRating,...record})=>record)}),signal:controller.signal});
-  if(response.status===401){if(recordCode()===code)storage.removeItem(RECORD_CODE_KEY);throw Error('code');}
-  if(!response.ok||!(await response.json()).ok)throw Error('send');
- }finally{clearTimeout(timeout);}
-}
-async function sendDailyRecords(t=Date.now()){
- if(PlayUI.enabled)return;
- const day=S.day(t),code=recordCode();
- if(state.dailyRecordConsent!==true||state.dailyRecordLast===day||!code||!state.playRecords.length||dailySend)return;
- dailySend=(async()=>{
-  try{
-   await postPlayRecords(code);
-   if(state.dailyRecordConsent===true&&recordCode()===code){state.dailyRecordLast=day;persist();}
-  }catch(e){
-   if(e.message==='code'){state.dailyRecordAuthFailed=true;persist();}
-   // No interruption. A failed network request can be retried on a subsequent clear.
-  }
- })();
- try{await dailySend;}finally{dailySend=null;}
-}
 function dataClearModal(){
  if(view!=='home'||!modal||!['data-reset-intro','data-reset-final'].includes(modal.step))return '';
  const final=modal.step==='data-reset-final';
@@ -1039,7 +996,7 @@ function draw(){
  <div class="preparing-symbol" aria-hidden="true">✦</div>
  <h2>この難易度の問題は作成中です</h2>
  <p>ほかの難易度は、いつもどおり遊べます。</p>
- ${PlayUI.enabled?b(svg('home',32),'home','preparing-home','aria-label="ホーム"'):b('ホームへ','home','preparing-home')}
+ ${b(svg('home',32),'home','preparing-home','aria-label="ホーム"')}
  </div></section>`;
  const board=game.k==='skeleton'?wpSkeletonBoard():game.k==='wordsearch'?wpSearchBoard():game.k==='sudoku'?sudokuBoard():game.k==='nono'?nonoBoard():game.k==='link'?linkBoard():game.k==='nankuro'?nankuroBoard():crosswordBoard();
  return `${headerInfo()}<div class="game-stage">${board}</div>${resultPanel()}${resetModal()}`;
@@ -1062,7 +1019,7 @@ function render(){
  document.body.classList.toggle('is-large-cross',!!game?.crossLarge);
  root.innerHTML=view==='home'?overview()+dataClearModal()+updateModal():draw();
  actionFooter();
- if(PlayUI.enabled&&game?.k==='wordsearch'){
+ if(game?.k==='wordsearch'){
   const list=root.querySelector('.theme-search .wp-word-grid');
   if(list)list.scrollTop=list.scrollHeight;
  }
@@ -1096,23 +1053,18 @@ function randomPlay(){
 function action(action){
  const [name,arg]=action.split(':');
  if(game?.k==='nankuro'&&name!=='hint'){game.nkHintCell=null;if(name==='nk-hint-close'){render();return;}}
- if(modal?.step==='cross-answer'){
-  if(name==='cross-answer-yes'){const word=modal.word;modal=null;revealCrossAnswer(word);}
-  else if(name==='cross-answer-no'||name==='cancel'){modal=null;render();}
-  return;
- }
- if(PlayUI.enabled&&!modal&&name==='sample'&&((view==='home'&&arg==='kanji')||(view==='play'&&arg===game.k&&['link','nono'].includes(arg)))){
+ if(!modal&&name==='sample'&&((PlayUI.enabled&&view==='home'&&arg==='kanji')||(view==='play'&&arg===game.k&&['link','nono'].includes(arg)&&unlocked(arg)>=5))){
   if(game)pause();
   window.location.replace('square-test/samples.html?v='+APP_VERSION+'#'+arg);return;
  }
- if(view==='home'&&!modal&&name==='square-test'&&squareTestEnabled()){
+ if(view==='home'&&!modal&&name==='square-test'){
   window.location.assign('square-test/index.html?v='+APP_VERSION);return;
  }
  if(view==='home'&&name==='home-settings'){modal={step:'record-settings'};render();return;}
  if(view==='home'&&modal?.step?.startsWith('record-')){
   if(name==='record-square-toggle'&&modal.step==='record-settings'){
    try{
-    if(squareTestEnabled())storage.removeItem(PlayUI.flag);
+    if(PlayUI.enabled)storage.removeItem(PlayUI.flag);
     else storage.setItem(PlayUI.flag,'1');
     location.reload();
    }catch{status.textContent='このブラウザでは設定を保存できません。';}
@@ -1143,7 +1095,7 @@ function action(action){
   const blank={...S.fresh(),stockSeen:stockSnapshot(false),gameStats:{},feedback:{},playRecords:[],nonoBankVersion:2,unlockBase:1,unlockSchedule:{},dailyRecordConsent:state.dailyRecordConsent??false,dailyRecordLast:state.dailyRecordLast};
   if(!repo.write(blank)){modal=null;render();return;}
   for(const key of Object.keys(state))delete state[key];
-  Object.assign(state,blank);
+  PlayUI.reset();Object.assign(state,blank);
   modal=null;game=null;session=null;restoreFocus=null;render();return;
  }
  if(name==='random'&&view==='home'){randomPlay();return;}
@@ -1323,9 +1275,10 @@ document.addEventListener('keydown',e=>{
 function suspend(){if(view==='play'&&session?.touched){pause();session={touched:false,last:null};}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
 window.addEventListener('pagehide',suspend);
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 window.addEventListener('resize',adjustClueOverflow);
-const entry=PlayUI.enabled?location.hash.slice(1):'';
+const entry=location.hash.slice(1);
 if(['link','nono','large'].includes(entry)){
  window.history.replaceState(null,'',location.pathname+location.search);
- if(entry==='large')beginLarge();else begin(entry,levelOf(entry));
+ if(entry==='large'&&largeReady())beginLarge();else if(entry==='large')openNono();else begin(entry,levelOf(entry));
 }else{render();void checkForUpdate();}

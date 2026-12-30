@@ -28,8 +28,8 @@ const mixed=(str,seed)=>[...new Set(str)].sort((a,b)=>Math.sin(a.charCodeAt(0)*s
 let mode=0,level=1,q,state,undos,redos,hints,won,ink,active,drag,answer,bank
 const group=PlayUI.progress[kind]??={}
 const slots=group.slots??={}
-let base=0
-try{base=JSON.parse(localStorage.getItem('trial/puzzle-biyori/v1'))?.gameStats?.[kind]?.clears||0}catch{}
+let initialHints=0,base=0
+try{base=JSON.parse(localStorage.getItem((Expansion.trial?'trial/':'')+'puzzle-biyori/v1'))?.gameStats?.[kind]?.clears||0}catch{}
 const slotKey=(m,l)=>(isK&&m===1&&l>=3?'v4:':isK&&m!==2?'v3:':'')+m+':'+l
 function save(){
  if(!state)return
@@ -38,12 +38,15 @@ function save(){
  else slots[id]={state,undos,redos,hints,ink,active}
  PlayUI.save()
 }
-window.addEventListener('pagehide',save)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
+function pauseGame(){Expansion.record('paused',initialHints-hints);save()}
+window.addEventListener('pagehide',pauseGame)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()})
 const goHome=()=>location.replace('../')
 $('#home').onclick=goHome
 function message(t,c=''){$('#guide').className=c;$('#guide').textContent=t}
 function start(m,l,reset=false){
+ if(!Expansion.allowed(kind,m)||l>PlayUI.levelFor(kind,m))return
+ Expansion.record(reset?'restarted':'paused',initialHints-hints)
  save()
  group.mode=m
  ;(group.levels??={})[m]=l
@@ -51,23 +54,25 @@ function start(m,l,reset=false){
  if(reset)delete slots[id]
  PlayUI.save()
  mode=m;level=l;won=false;undos=[];redos=[];ink=1;active=drag=null
- q=isK?null:isL?links[l-1]:pictures[l-1]
- hints=isL?q.paths.length-1:isK?3+Math.floor((l-1)/2):2+l
+ q=!Expansion.trial?Expansion.problem(kind,m,l):isK?null:isL?links[l-1]:pictures[l-1]
+ if(q)Expansion.begin(kind,m,l)
+ initialHints=hints=isL?(q?.paths.length||1)-1:isK?3+Math.floor((l-1)/2):2+l
  if(isK){
   kanjiData()
   if(!slots[id]?.state?.letters)delete slots[id]
  }
- state=isK?{letters:Array(answer.length).fill(''),focus:0,steps:{}}:isL?q.paths.map(()=>[]):Array(q[1].join('').length).fill(0)
+ state=!q?null:isK?{letters:Array(answer.length).fill(''),focus:0,steps:{}}:isL?q.paths.map(()=>[]):Array(q[1].join('').length).fill(0)
  if(isK&&m===1){
   for(const i of given)state.letters[i]=answer[i]
   state.focus=state.letters.indexOf('')
  }
- if(slots[id])({state,undos,redos,hints,ink,active}=slots[id])
+ if(q&&slots[id])({state,undos,redos,hints,ink,active}=slots[id])
  const tabs=isK?PlayUI.modes(types,m,types.map((_,i)=>'data-do="mode'+i+'"')):
   isL?PlayUI.modes(['通常','しかけ'],1,['data-do="normal"','data-do="current"']):
-  PlayUI.modes(['通常','大作','カラー'],2,['data-do="normal"','data-do="large"','data-do="current"'])
- main.innerHTML=PlayUI.mast(title,isK?'ことば':isL?'線をつなぐ':'絵をつくる',base+PlayUI.score(kind),tabs,count,l,count)+
+  PlayUI.modes(['通常','大作','カラー'],2,['data-do="normal"',Expansion.large()?'data-do="large"':'disabled','data-do="current"'])
+ main.innerHTML=PlayUI.mast(title,isK?'ことば':isL?'線をつなぐ':'絵をつくる',base+PlayUI.score(kind),tabs,count,l,count,kind,m)+
   '<div id="rule"></div><div class="stage"></div><div id="tools"></div><div id="guide" role="status"></div>'
+ if(!q)return Expansion.waiting($('.stage'),footer,goHome)
  if(isK){
   if(PlayUI.explain(kind,m,l))$('#rule').textContent=['縦と横に熟語を作ります','同じ部品を何度でも使えます','矢印に沿って熟語をつなぎます'][m]
   kanji()
@@ -78,9 +83,10 @@ function start(m,l,reset=false){
 }
 function actions(){
  if(won){
-  const last=level===count
+  const note=Expansion.refreshLocks(kind,mode)
+  const last=Expansion.trial&&level===count
   const name=!isK&&!isL?'<span class="art-title">'+q[0]+'</span>':''
-  footer.innerHTML='<div class="clear-bar">'+'<button class="bar-home" data-do="home" aria-label="ホーム">'+svg('home',32)+'</button>'+'<div role="status"><strong>クリア！</strong>'+name+'</div>'+button(last?'もう一度':'次の問題へ',last?'again':'next','bar-next')+'</div>'
+  footer.innerHTML='<div class="clear-bar">'+'<button class="bar-home" data-do="home" aria-label="ホーム">'+svg('home',32)+'</button>'+'<div role="status"><strong>クリア！</strong>'+name+(note?'<small>'+note+'</small>':'')+'</div>'+button(last?'もう一度':'次の問題へ',last?'again':'next','bar-next')+'</div>'
   return
  }
  footer.innerHTML='<div class="bottom-actions">'+['home','undo','redo','hint','reset'].map((k,i)=>'<button class="icon-btn" data-do="'+k+'" aria-label="'+['ホーム','戻す','進む','ヒント','やり直す'][i]+'" '+([false,won||!undos.length,won||!redos.length,won||!hints,false][i]?'disabled':'')+'>'+svg(k)+(i===3?'<span class="count-badge">'+hints+'</span>':'')+'</button>').join('')+'</div>'
@@ -95,8 +101,9 @@ function rewind(from,to){
 function finish(){
  if(won)return
  won=true
+ Expansion.record('cleared',initialHints-hints)
  PlayUI.complete(kind,mode+':'+level);save()
- $('.stock').textContent=0
+ $('.stock').textContent=Expansion.trial?0:PlayUI.remaining(kind,mode,level)
  $('.achievement b').textContent=base+PlayUI.score(kind)
  message('');actions()
 }
@@ -106,7 +113,7 @@ document.addEventListener('click',e=>{
  if(key==='home')return goHome()
  if(key==='normal'||key==='large')return location.replace('../#'+(key==='large'?'large':kind))
  if(key==='again')return start(mode,level,true)
- if(key==='next')return start(mode,level+1)
+ if(key==='next')return start(mode,Expansion.trial?level+1:Expansion.next(kind,mode,level))
  if(key.startsWith('lv')){if(level!==+key.slice(2))start(mode,+key.slice(2));return}
  if(key.startsWith('mode')){
   const m=+key.slice(4)
@@ -114,7 +121,7 @@ document.addEventListener('click',e=>{
   return
  }
  if(key==='reset')return ask('やり直しますか？','この問題を最初から始めます。',[['最初から',()=>start(mode,level,true)]])
- if(won)return
+ if(won||!q)return
  if(key==='undo')return rewind(undos,redos)
  if(key==='redo')return rewind(redos,undos)
  if(key==='hint'&&hints){if(isK)kanjiHint();else if(isL)lineHint();else paintHint();actions();return}
@@ -323,8 +330,14 @@ function runs(s){
 function paint(){
  const grid=q[1],w=grid[0].length,h=grid.length
  answer=[...grid.join('')].map(Number)
+ if(!answer.includes(ink)&&ink>0)ink=answer.find(Boolean)
  if(PlayUI.explain(kind,mode,level))$('#rule').textContent='違う色は続けて塗れます'
  $('.stage').innerHTML='<div class="picture '+(level===5?'dense':'')+'" style="--w:'+w+';--h:'+h+'"><span></span>'+range(w).map(x=>'<div class="top">'+runs(grid.map(r=>r[x]).join(''))+'</div>').join('')+grid.map((row,y)=>'<div class="side">'+runs(row)+'</div>'+range(w).map(x=>'<button data-cell="'+(y*w+x)+'" aria-label="'+(y+1)+'行'+(x+1)+'列"></button>').join('')).join('')+'</div>'
+ const gridEl=$('.picture')
+ const maxRuns=selector=>Math.max(...[...gridEl.querySelectorAll(selector)].map(e=>e.children.length))
+ const top=maxRuns('.top'),side=maxRuns('.side')
+ const size=Math.min(4.15,90/Math.max(w+side*1.6,h+top*1.6)/1.42)
+ gridEl.style.cssText+=';--head:'+(top*size*1.43+1.8)+'%;--side:'+(side*size*1.43+1.8)+'%;font-size:min('+size+'cqmin,26px)'
  palette();updatePaint()
  const el=$('.picture')
  function mark(e){
@@ -344,7 +357,11 @@ function palette(){
 function updatePaint(){
  document.querySelectorAll('[data-cell]').forEach((el,i)=>{el.style.background=colors[Math.max(0,state[i])];el.textContent=state[i]===-1?'×':''})
 }
+function track(){
+ if(!Expansion.trial&&!won){Expansion.record('playing',initialHints-hints);save()}
+}
 function checkPaint(){
+ track()
  actions()
  if(answer.every((v,i)=>v===Math.max(0,state[i]))){$('.paints').style.visibility='hidden';document.querySelectorAll('[data-cell]').forEach(e=>e.textContent='');finish()}
 }
@@ -446,8 +463,9 @@ function drawLines(){
  $('.roads').innerHTML=html
 }
 function checkLines(){
- const connected=state.every((a,k)=>a.length>1&&end(a.at(-1))===k)
- if(connected&&state.flat().length===q.paths.flat().length)finish()
+ track()
+ const connected=state.every((a,k)=>a.length>1&&end(a[0])===k&&end(a.at(-1))===k&&a[0]!==a.at(-1))
+ if(connected&&state.flat().length===q.paths.flat().length&&new Set(state.flat()).size===25-(q.walls?.length||0))finish()
  else if(connected)message('まだ通っていないマスがあります','alert')
 }
 function lineHint(){
@@ -459,4 +477,8 @@ function lineHint(){
  if(pair.length===2)warp(...pair)
  drawLines();checkLines()
 }
-start(group.mode||0,group.levels?.[group.mode||0]||1)
+if(!Expansion.allowed(kind))location.replace('../')
+else{
+ const m=group.mode||0,l=group.levels?.[m]||1
+ start(m,Expansion.trial?l:Expansion.next(kind,m,l))
+}
