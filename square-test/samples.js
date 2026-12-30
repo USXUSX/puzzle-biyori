@@ -30,7 +30,7 @@ const group=PlayUI.progress[kind]??={}
 const slots=group.slots??={}
 let base=0
 try{base=JSON.parse(localStorage.getItem('trial/puzzle-biyori/v1'))?.gameStats?.[kind]?.clears||0}catch{}
-const slotKey=(m,l)=>(isK&&m!==2?'v3:':'')+m+':'+l
+const slotKey=(m,l)=>(isK&&m===1&&l>=3?'v4:':isK&&m!==2?'v3:':'')+m+':'+l
 function save(){
  if(!state)return
  const id=slotKey(mode,level)
@@ -58,6 +58,10 @@ function start(m,l,reset=false){
   if(!slots[id]?.state?.letters)delete slots[id]
  }
  state=isK?{letters:Array(answer.length).fill(''),focus:0,steps:{}}:isL?q.paths.map(()=>[]):Array(q[1].join('').length).fill(0)
+ if(isK&&m===1){
+  for(const i of given)state.letters[i]=answer[i]
+  state.focus=state.letters.indexOf('')
+ }
  if(slots[id])({state,undos,redos,hints,ink,active}=slots[id])
  const tabs=isK?PlayUI.modes(types,m,types.map((_,i)=>'data-do="mode'+i+'"')):
   isL?PlayUI.modes(['通常','しかけ'],1,['data-do="normal"','data-do="current"']):
@@ -126,50 +130,86 @@ function kanjiData(){
  const extras=['日石山土','口木月水','花石青田','土言木月','言中日山'][i]
  bank=mode===0&&level===4?[...q.bank]:mixed(mode===0?q.bank:answer+extras,level*17+mode)
  let offset=0
- partsList=mode===1?q.map(([char,parts,shape,meaning,reading])=>({char,shape,meaning,reading,indices:[...parts].map(()=>offset++)})):[]
+ given=new Set()
+ partsList=mode===1?q.map(([char,parts,shape,meaning,reading,preset=[]])=>{
+  const indices=[...parts].map(()=>offset++)
+  for(const j of preset)given.add(indices[j])
+  return {char,shape,meaning,reading,indices}
+ }):[]
+}
+// The arrow touches the answer in fill-ins and the final letter in a chain.
+function segment([x,y],[u,v],arrow,start,end){
+ const dx=Math.sign(u-x),dy=Math.sign(v-y)
+ const a=x+dx*start,b=y+dy*start,c=u-dx*end,d=v-dy*end
+ return '<path stroke="#52776b" stroke-width="5" d="M'+a+' '+b+' L'+c+' '+d+'"/>'+
+  (arrow?'<path fill="#52776b" d="M'+c+' '+d+' l'+(-dx*19+dy*11)+' '+(-dy*19-dx*11)+' l'+(-dy*22)+' '+(dx*22)+'Z"/>':'')
 }
 function holeBoard(field){
- const cells=new Map()
+ const cells=new Map(),paths=[]
  let w=0,h=0
- const bands=q.bands.map(([x,y,s,v=0])=>{
-  const width=v?1:s.length,height=v?s.length:1
-  w=Math.max(w,x+width);h=Math.max(h,y+height)
+ const point=(x,y)=>[x*140+70,y*140+70]
+ for(const [x,y,s,v] of q.bands){
+  let prev
   ;[...s].forEach((c,i)=>{
    const col=x+(v?0:i),row=y+(v?i:0),id=col+','+row
-   if(cells.has(id))cells.get(id).shared=true
-   else cells.set(id,{col,row,c,split:i&&!/\d/.test(s[i-1])&&!/\d/.test(c)?(v?' split-v':' split-h'):''})
+   w=Math.max(w,col+1);h=Math.max(h,row+1)
+   const pos=point(col,row),input=/\d/.test(c)
+   if(prev)paths.push(segment(prev.pos,pos,input||prev.input,prev.input?62:47,input?64:49))
+   cells.set(id,{col,row,c})
+   prev={pos,input}
   })
-  const color=(v?1:0)+(/^\d/.test(s)?2:0)
-  return '<div class="band band-'+color+'" style="grid-area:'+(y+1)+' / '+(x+1)+' / span '+height+' / span '+width+'"></div>'
- }).join('')
- const tiles=[...cells.values()].map(({col,row,c,shared,split})=>
-  '<div class="band-cell'+(shared?' shared':split)+'" style="grid-area:'+(row+1)+' / '+(col+1)+'">'+
+ }
+ const tiles=[...cells.values()].map(({col,row,c})=>
+  '<div class="band-cell" style="grid-area:'+(row+1)+' / '+(col+1)+'">'+
   (/\d/.test(c)?field(+c):'<span>'+c+'</span>')+'</div>').join('')
- return '<div class="k-cross" style="--w:'+w+';--h:'+h+'">'+bands+tiles+'</div>'
+ return '<div class="k-cross" style="--w:'+w+';--h:'+h+'"><svg aria-hidden="true" viewBox="0 0 '+w*140+' '+h*140+'">'+paths.join('')+'</svg>'+tiles+'</div>'
 }
-function completedWords(){
- const points=wordLayouts[level-1],cols=Math.max(...points.map(p=>p[0]))+1,rows=Math.max(...points.map(p=>p[1]))+1
- const W=cols*230-48,H=rows*152-50
- const center=i=>[points[i][0]*230+91,points[i][1]*152+51]
- const joins=new Set(q.words.flat().filter(j=>q.words.filter(w=>w.includes(j)).length>1))
+function routeBoard(field,correct){
+ const width=Math.max(...q.xy.map(v=>v[0]))*150+112,height=Math.max(...q.xy.map(v=>v[1]))*150+112
+ const pos=j=>q.xy[j].map(v=>v*150+56)
+ const joints=new Set(q.words.flat().filter(j=>q.words.filter(w=>w.includes(j)).length>1))
+ const middle=new Set(q.words.flatMap(w=>w.slice(1,-1)))
+ const edge=j=>middle.has(j)?39:52
+ const edges=q.words.map(word=>word.slice(1).map((b,i)=>{
+  const a=word[i]
+  return segment(pos(a),pos(b),i===word.length-2,edge(a),edge(b)+3)
+ }).join('')).join('')
+ const nodes=[...q.nodes].map((c,j)=>{
+  const [x,y]=pos(j),i=q.open.indexOf(j)
+  return '<div class="k-node'+(joints.has(j)?' joint':middle.has(j)?' middle':'')+'" style="left:'+100*x/width+'%;top:'+100*y/height+'%">'+(i<0?'<span>'+c+'</span>':field(i))+'</div>'
+ }).join('')
+ return '<div class="k-route" style="--w:'+width+';--h:'+height+'"><svg class="'+(correct?'words-finished':'')+'" viewBox="0 0 '+width+' '+height+'">'+
+  (correct?completedWords(pos,joints):edges)+'</svg>'+(correct?'':nodes)+'</div>'
+}
+function completedWords(pos,joints){
  const colors=['#9a382e','#24689d','#007658','#8051a0','#a3550e','#245395','#b0305c','#287477']
- const edges=[],cards=[]
- q.words.forEach((word,i)=>{
-  const [x,y]=center(i),last=word.at(-1)
-  q.words.forEach((other,j)=>{
-   if(last!==other[0]||i===j)return
-   const [u,v]=center(j),dx=Math.sign(u-x),dy=Math.sign(v-y)
-   edges.push('<path d="M'+(x+dx*91)+' '+(y+dy*51)+' L'+(u-dx*99)+' '+(v-dy*59)+'" stroke="#537567" stroke-width="5" marker-end="url(#word-tip)"/>')
-  })
-  const step=word.length===4?42:word.length===3?51:58
+ // Keep each word on its original path. At a bend use the longer leg.
+ const links=[]
+ const cards=q.words.map(word=>{
+  const points=word.map(pos)
+  const [x,y]=points[0],[u,v]=points.at(-1)
+  const vertical=Math.abs(y-v)>Math.abs(x-u)
+  const axis=vertical?1:0
+  const longest=points.slice(1).reduce((best,p,i)=>Math.abs(p[axis]-points[i][axis])>best.len?{len:Math.abs(p[axis]-points[i][axis]),p}:best,{len:0})
+  const cross=longest.p[1-axis]
+  const center=(points[0][axis]+points.at(-1)[axis])/2
+  const step=word.length===2?50:Math.min(88,(Math.abs(points.at(-1)[axis]-points[0][axis])-100)/(word.length-1))
+  const length=step*(word.length-1)+52
+  const [cx,cy]=vertical?[cross,center]:[center,cross]
+  const w=vertical?52:length,h=vertical?length:52
+  for(const j of [word[0],word.at(-1)]){
+   if(!joints.has(j))continue
+   const [a,b]=pos(j)
+   links.push('<path d="M'+a+' '+b+(vertical?' H'+cx+' V'+cy:' V'+cy+' H'+cx)+'"/>')
+  }
   const letters=word.map((j,k)=>{
-   const color=joins.has(j)?colors[[...joins].indexOf(j)%colors.length]:'#203c35'
-   const cx=x+step*(k-(word.length-1)/2)
-   return '<text x="'+cx+'" y="'+(y+2)+'" fill="'+color+'" font-size="'+(step-4)+'" data-source="'+j+'">'+q.nodes[j]+'</text>'
+   const offset=step*(k-(word.length-1)/2)
+   const color=joints.has(j)?colors[[...joints].indexOf(j)%colors.length]:'#203c35'
+   return '<text dominant-baseline="central" x="'+(cx+(vertical?0:offset))+'" y="'+(cy+(vertical?offset:0))+'" fill="'+color+'" data-source="'+j+'">'+q.nodes[j]+'</text>'
   }).join('')
-  cards.push('<g class="word-card"><rect x="'+(x-87)+'" y="'+(y-47)+'" width="174" height="94" rx="17" fill="#fffef9" stroke="#8fb5a7" stroke-width="3"/>'+letters+'</g>')
- })
- return '<svg class="words-finished" viewBox="0 0 '+W+' '+H+'" text-anchor="middle" dominant-baseline="central" font-weight="700"><defs><marker id="word-tip" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#537567"/></marker></defs>'+edges.join('')+cards.join('')+'</svg>'
+  return '<g class="word-card"><rect x="'+(cx-w/2)+'" y="'+(cy-h/2)+'" width="'+w+'" height="'+h+'" rx="12" fill="#fffef9" stroke="#8fb5a7" stroke-width="2"/>'+letters+'</g>'
+ }).join('')
+ return '<g class="word-links" stroke="#799f90" stroke-width="4" stroke-linecap="round" fill="none">'+links.join('')+'</g>'+cards
 }
 function assemble(field,newly){
  return '<div class="k-build '+(q.length===2?'pair':'')+'">'+partsList.map(({char,meaning,shape,indices},n)=>{
@@ -178,7 +218,7 @@ function assemble(field,newly){
   return '<div class="k-item"><div class="k-meaning">'+meaning+'</div><div class="k-form '+shape+(done?' fixed':'')+(flash?' merge':'')+'">'+pieces+(done?'<strong>'+char+'</strong>':'')+'</div></div>'
  }).join('')+'</div>'
 }
-let partsList=[]
+let partsList=[],given=new Set()
 const settled=ids=>ids.every(i=>state.letters[i]===answer[i])
 function buildStep(j){
  const n=partsList.findIndex(item=>item.indices.includes(j))
@@ -194,30 +234,16 @@ function kanji(newly=-1,placed=-1){
  const correct=full&&letters.join('')===answer
  const field=i=>{
   const set=mode===1&&partsList.find(item=>item.indices.includes(i))
-  const fixed=set&&settled(set.indices)
+  const fixed=set&&(given.has(i)||settled(set.indices))
   const bad=(set?set.indices.every(j=>letters[j]):full)&&letters[i]!==answer[i]
   const glyph=set&&letters[i]?'<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><text x="50" y="51" dominant-baseline="central" text-anchor="middle" font-size="91" fill="currentColor">'+letters[i]+'</text></svg>':letters[i]
-  return '<button class="k-field'+(bad?' bad':'')+(!fixed&&!correct&&focus===i?' current':'')+(placed===i?' placed':'')+'" style="--i:'+i+'" data-do="slot'+i+'" aria-pressed="'+(focus===i)+'" aria-label="入力欄'+(i+1)+' '+(letters[i]||'空欄')+(bad?' 誤り':'')+'" '+(fixed?'disabled':'')+'>'+glyph+'</button>'
+  return '<button class="k-field'+(given.has(i)?' given':'')+(bad?' bad':'')+(!fixed&&!correct&&focus===i?' current':'')+(placed===i?' placed':'')+'" style="--i:'+i+'" data-do="slot'+i+'" aria-pressed="'+(focus===i)+'" aria-label="入力欄'+(i+1)+' '+(letters[i]||'空欄')+(bad?' 誤り':'')+'" '+(fixed?'disabled':'')+'>'+glyph+'</button>'
  }
  let content=''
  const oldNodes=mode===2&&correct?[...document.querySelectorAll('.k-node')].map(e=>e.getBoundingClientRect()):[]
  if(!mode)content=holeBoard(field)
  else if(mode===1)content=assemble(field,newly)
- else if(correct)content=completedWords()
- else{
-  const w=Math.max(...q.xy.map(v=>v[0])),h=Math.max(...q.xy.map(v=>v[1]))
-  const pos=j=>q.xy[j].map(v=>v*150+56)
-  const edges=q.words.map(word=>word.slice(1).map((b,i)=>{
-   const [x,y]=pos(word[i]),[u,v]=pos(b),dx=Math.sign(u-x),dy=Math.sign(v-y)
-   return '<path d="M'+(x+dx*52)+' '+(y+dy*52)+' L'+(u-dx*56)+' '+(v-dy*56)+'" stroke="#52776b" stroke-width="5" marker-end="url(#tip)"/>'
-  }).join('')).join('')
-  const width=w*150+112,height=h*150+112
-  content='<div class="k-route" style="--w:'+width+';--h:'+height+'"><svg aria-hidden="true" viewBox="0 0 '+width+' '+height+'"><defs><marker id="tip" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#52776b"/></marker></defs>'+edges+'</svg>'+
-   [...q.nodes].map((c,j)=>{
-    const [x,y]=pos(j),i=q.open.indexOf(j),shared=q.words.filter(a=>a.includes(j)).length>1
-    return '<div class="k-node'+(shared?' joint':'')+'" style="left:'+100*x/width+'%;top:'+100*y/height+'%">'+(i<0?'<span>'+c+'</span>':field(i))+'</div>'
-   }).join('')+'</div>'
- }
+ else content=routeBoard(field,correct)
  $('.stage').innerHTML='<div class="k-board'+(correct?' complete':'')+'">'+content+'</div>'
  const cols=Math.ceil(bank.length/Math.ceil(bank.length/8))
  $('#tools').innerHTML='<div class="k-bank" style="--cols:'+cols+'">'+bank.map(c=>button(c,'pick'+c,mode!==1&&letters.includes(c)?'taken':'')).join('')+'</div>'
@@ -239,6 +265,7 @@ function kanji(newly=-1,placed=-1){
  else if(full&&mode!==1)message('赤い文字を見直しましょう','alert')
 }
 function selectField(i){
+ if(given.has(i))return
  if(mode===1&&partsList.some(t=>t.indices.includes(i)&&settled(t.indices)))return
  if(i===state.focus&&state.letters[i]){
   remember();state.letters[i]=''
@@ -253,7 +280,7 @@ function selectField(i){
 }
 function choose(c){
  const {letters,focus}=state
- if(!bank.includes(c)||mode!==1&&letters.includes(c))return
+ if(given.has(focus)||!bank.includes(c)||mode!==1&&letters.includes(c))return
  remember();letters[focus]=c;state.swapping=false
  if(mode===1)return buildStep(focus)
  const order=range(letters.length).map(i=>(focus+1+i)%letters.length)
