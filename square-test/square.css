@@ -48,3 +48,7 @@ dialog button{display:block;width:100%;font-size:18px;margin-top:9px}
  #guide,#rule{font-size:clamp(14px,3.8vw,17px)}
  dialog{max-height:90dvh;overflow:auto}
 }
+.direction{width:1em;height:1em;vertical-align:-.13em}
+.clue .direction{display:block}
+.box.rejected{animation:reject-box .75s ease-out forwards}
+@keyframes reject-box{0%,80%{opacity:1}100%{opacity:0}}
