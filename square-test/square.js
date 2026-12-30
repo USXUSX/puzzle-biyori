@@ -36,7 +36,7 @@ function openGame(m,l,skip=false){
  $('.lv').onclick=e=>{const k=+e.target.closest('button')?.dataset.level;if(k)initial&&k>1?ask('難易度 '+k,'通常を累計'+(k*(k-1)*5)+'回クリアすると解放されます。'):openGame(m,k)}
  $('.modes').onclick=e=>{const i=+e.target.closest('button')?.dataset.mode;if(Number.isInteger(i))initial&&i?ask(modes[i],'通常の難易度'+(i+3)+'に到達すると解放されます。',[['見本を試す',()=>{initial=false;openGame(i,1)}]]):openGame(i,i===m?lv:1)}
  if(!p){$('.stage').innerHTML='<h2>問題作成中</h2>';controls();return}
- $('#rule').innerHTML=['数字の分だけマスを囲みましょう','記号に合う形で囲みましょう','周りの辺の長さの合計を数字に合わせましょう'][m]+'<small>'+[m===1?'記号は１つずつ':'数字は１つずつ',m===1||lv>=3?'↕ 縦長　↔ 横長　□ 正方形':'すべてのマスを四角に分けます',lv===4?'しま模様は除きます':''].filter(Boolean).join('　')+'</small>'
+ $('#rule').textContent=['数字と同じマス数で囲みます','↕ 縦長　↔ 横長　□ 正方形','周りの長さを数字に合わせます'][m]
  $('.stage').innerHTML='<div id="board" aria-label="'+n+'かける'+n+'の盤面"></div>'
  const board=$('#board');board.style.setProperty('--n',n);board.style.setProperty('--unit',100/n+'%')
  board.onpointerdown=down;board.onpointermove=move;board.onpointerup=up;board.onpointercancel=()=>{hand=anchor=null;paint()};board.oncontextmenu=e=>e.preventDefault()
@@ -55,7 +55,7 @@ function outline(b,fill,edge){return '<div class="box" style="'+pos(b.a)+'width:
 function paint(){
  $('#board').innerHTML=Array.from({length:n*n},(_,i)=>'<div class="cell '+(p.blocks.includes(i)?'wall':'')+'" style="'+pos(i)+'"></div>').join('')+boxes.map(b=>outline(b,...palette[b.c])).join('')+'<div id="drag"></div>'+p.clues.map(q=>'<div class="clue '+(q===hint?.q?'hlit':'')+'" style="'+pos(q.i)+'"><span>'+(q.v||q.s)+(q.v&&q.s?'<i>'+q.s+'</i>':'')+'</span></div>').join('')
  controls()
- msg('指でなぞって囲みます。囲んだ所をタップすると消せます。')
+ msg('なぞって囲む　タップで消す')
  if(won()){
  save();$('#mast small b').textContent=cleared();msg('クリア！　お見事です。','done')
  const b=document.createElement('button');b.textContent=initial||lv===4?'ホームへ':'次の見本';b.onclick=initial||lv===4?goHome:()=>openGame(mode,lv+1);$('#guide').append(b)
