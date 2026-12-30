@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict')
-const {pictures,links,fill,build,chains}=require('node:vm').runInNewContext(require('fs').readFileSync('square-test/examples.js','utf8')+';({pictures,links,fill,build,chains})')
+const {pictures,links}=require('node:vm').runInNewContext(require('fs').readFileSync('square-test/examples.js','utf8')+';({pictures,links})')
 for(const [k,{paths,via=[],portal=[],bridge,walls=[]}] of links.entries()){
  const ids=paths.flat(),ends=paths.flatMap(a=>[a[0],a.at(-1)])
  for(let i=0;i<25;i++)assert.equal(ids.filter(x=>x===i).length,walls.includes(i)?0:i===bridge?2:1,k+' at '+i)
@@ -10,8 +10,29 @@ for(const [k,{paths,via=[],portal=[],bridge,walls=[]}] of links.entries()){
   if(y===bridge)assert.equal(y-x,a[i+1]-y)
  }
 }
-for(const [a] of fill)assert.equal(a.length,5)
-for(const [a,r,h] of chains)assert(a.length===r.length+1&&r.length===h.length)
+const {holes,builds,routes}=require('./square-test/kanji-boards.js')
+for(const [i,h] of holes.entries()){
+ assert(h.rows.every(r=>r.length===h.rows[0].length))
+ assert.equal(h.rows.join('').replace(/[^0-9]/g,''),[...h.keys].map((_,j)=>j).join(''))
+ assert.equal(new Set(h.bank).size,[6,8,9,12,16][i])
+ assert([...h.keys].every(c=>h.bank.includes(c)))
+ assert.equal(builds[i].length,h.keys.length)
+ const r=routes[i]
+ assert.equal(r.xy.length,r.nodes.length)
+ assert.equal(r.open.length,r.clues.length)
+ assert.equal(r.open.length,r.read.split(' ').length)
+ assert.equal(new Set(r.open.map(j=>r.nodes[j])).size,r.open.length)
+ for(const word of r.words)word.slice(1).forEach((b,j)=>{
+  const [x,y]=r.xy[b], [u,v]=r.xy[word[j]]
+  assert((x===u)!==(y===v))
+ })
+}
+const compact=require('node:vm').runInNewContext(require('fs').readFileSync('compact-search.js','utf8')+';compactSearch')
+require('./wordplay-bank.js').wordsearch[4].forEach((p,i)=>{
+ const [grid,paths]=compact[i]
+ assert.equal(grid.length,144)
+ p.words.forEach((w,j)=>assert.equal(paths[j].map(c=>grid[c]).join(''),w.answer))
+})
 function variants(line){
  const runs=line.match(/([1-4])\1*/g)||[],out=[]
  function place(i,str){
