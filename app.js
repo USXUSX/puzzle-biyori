@@ -592,6 +592,14 @@ function cellPaint(p,i){
  return palette[Math.min(palette.length-1,Math.floor(row/Math.max(1,(p.height||p.n)/palette.length)))];
 }
 const barProgress=k=>{const q=unlockProgress(k);return `<span class="progress-line"><span style="width:${Math.min(100,q.progress/q.need*100)}%"></span></span>`;};
+const squareTestKey='puzzle-biyori/square-test';
+function squareTestEnabled(){
+ try{return storage?.getItem(squareTestKey)==='1';}catch{return false;}
+}
+function squareTestCard(){
+ if(!squareTestEnabled())return '';
+ return '<button type="button" class="game-card square-test" data-a="square-test" aria-label="四角わけ テスト"><span class="card-art"><svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" fill="#fffdf5"/><path d="M28 6V94M50 6V94M72 6V94M6 28H94M6 50H94M6 72H94" stroke="#94b8ac"/><path d="M6 6H94V94H6ZM28 6V72M72 6V72M28 50H72M6 72H94" stroke="currentColor" stroke-width="3" fill="none"/><g font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold"><text x="17" y="46">3</text><text x="39" y="24">4</text><text x="83" y="68">3</text><text x="61" y="68">2</text><text x="61" y="90">4</text></g></svg><span class="card-new">テスト</span></span><span class="card-content"><span class="card-label">四角わけ</span><span class="card-foot"><span class="clear-score">見本 12問</span><span class="card-arrow" aria-hidden="true">→</span></span></span></button>';
+}
 function overview(){
  return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).filter(p=>p.id!=='wordsearch').map(p=>{
  const waiting=!homeHasQuestions(p.id);
@@ -602,7 +610,7 @@ function overview(){
  <span class="card-content"><span class="card-label">${p.name}</span>
  <span class="card-foot"><span class="clear-score">クリア <strong>${clears(p.id)}</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span>
  </span></button>`;
- }).join('')}</section>`;
+ }).join('')}${squareTestCard()}</section>`;
 }
 function headerInfo(){
  const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),large=!!game.large,crossLarge=!!game.crossLarge,ext=(k==='nono'||k==='cross')&&levelNow===10,modeReady=ext&&(k==='cross'?crossReady():largeReady()),modeDone=ext?(k==='cross'?crossState().challengeDone:largeState().challengeDone):0,states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
@@ -627,7 +635,7 @@ function actionFooter(){
  footer.hidden=false;
  if(view!=='play'||!game){
   const date=new Date().toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',weekday:'short'});
-  footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}${b('設定','home-settings','home-data-reset','aria-label="記録送信とデータ初期化の設定"')}</div>`;
+  footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}${b('設定','home-settings','home-data-reset','aria-label="設定"')}</div>`;
   return;
  }
  const locked=!!game.s.finished||!!game.themePicking,preparing=!game.p;
@@ -923,7 +931,7 @@ function updateModal(){
   heading='設定';
   const code=recordCode(),on=state.dailyRecordConsent===true&&!!code;
   content='<p>プレイ記録の自動送信：<strong>'+(on?'有効':code?'停止中':'未登録')+'</strong></p>';
-  buttons=(code?b(on?'自動送信を停止':'自動送信を有効にする',on?'record-daily-no':'record-daily-settings','modal-option secondary-option'):'')+b(code?'登録コードを変更':'登録コードを登録','record-code-open','modal-option')+b('データ初期化','data-reset','modal-option secondary-option')+b('閉じる','record-close','modal-cancel');
+  buttons=(code?b(on?'自動送信を停止':'自動送信を有効にする',on?'record-daily-no':'record-daily-settings','modal-option secondary-option'):'')+b(code?'登録コードを変更':'登録コードを登録','record-code-open','modal-option')+b('テストモード（四角わけ）を'+(squareTestEnabled()?'オフ':'オン')+'にする','record-square-toggle','modal-option')+b('データ初期化','data-reset','modal-option secondary-option')+b('閉じる','record-close','modal-cancel');
  }
  return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet data-reset-modal" role="dialog" aria-modal="true" aria-labelledby="record-title"><h2 id="record-title">${heading}</h2>${content}<div class="modal-options">${buttons}</div></section></div>`;
 }
@@ -1039,8 +1047,19 @@ function action(action){
   else if(name==='cross-answer-no'||name==='cancel'){modal=null;render();}
   return;
  }
+ if(view==='home'&&!modal&&name==='square-test'&&squareTestEnabled()){
+  window.location.assign('square-test/index.html?v='+APP_VERSION);return;
+ }
  if(view==='home'&&name==='home-settings'){modal={step:'record-settings'};render();return;}
  if(view==='home'&&modal?.step?.startsWith('record-')){
+  if(name==='record-square-toggle'&&modal.step==='record-settings'){
+   try{
+    if(squareTestEnabled())storage.removeItem(squareTestKey);
+    else storage.setItem(squareTestKey,'1');
+    modal=null;render();
+   }catch{status.textContent='このブラウザでは設定を保存できません。';}
+   return;
+  }
   if(name==='record-daily-yes'||name==='record-daily-no'){
    state.dailyRecordConsent=name==='record-daily-yes';persist();modal=modal.back||modal.step==='record-settings'?{step:'record-settings'}:null;render();if(!modal)void checkForUpdate();return;
   }

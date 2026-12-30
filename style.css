@@ -1501,3 +1501,12 @@ body.is-kanji .wp-skeleton-words .wp-word-grid{gap:5px}
  body.is-kanji[data-theme="cross"] .clue-tabs + .clue-groups h2{display:none}
  body.is-kanji[data-theme="cross"] .clue-row{padding:5px;line-height:1.25}
 }
+
+.game-card.square-test .card-art{background:linear-gradient(145deg,#def2e9,#bcdfd7);color:#195e58;position:relative}
+.data-reset-modal{max-height:90dvh;overflow:auto}
+@media(max-width:720px) and (orientation:portrait){
+ body[data-theme="home"] .cards:has(.square-test){flex:1;grid-template-rows:repeat(3,minmax(0,1fr));gap:7px}
+ body[data-theme="home"] .main-content:has(.square-test){padding:8px}
+ body[data-theme="home"] .cards:has(.square-test) .card-label{font-size:min(3.2vw,18px)}
+ body[data-theme="home"] .cards:has(.square-test) .card-content{padding:6px;gap:4px}
+}

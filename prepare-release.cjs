@@ -4,14 +4,17 @@
 const {createHash}=require('node:crypto');
 const {readFileSync,writeFileSync}=require('node:fs');
 const files=['app.js','style.css','puzzles.js','sudoku-bank.js','store.js','large-bank.js','wordplay-bank.js','wordplay.js','kanji-cross.js','kanji-nankuro.js','kanji-wordplay.js','kanji.js'];
+const preview=['square-test/boards.js','square-test/square.css','square-test/square.js'];
+const previewPath='square-test/index.html';
+const previewHTML=readFileSync(previewPath,'utf8').replace(/\?v=[a-f0-9]{12}/g,'');
 const htmlPath='index.html';
 const current=readFileSync(htmlPath,'utf8');
 const cleaned=current
  .replace(/\n<meta name="app-version" content="[^"]*">/g,'')
  .replace(/\?v=[a-f0-9]{12}/g,'');
 const h=createHash('sha256');
-for(const file of files)h.update(file).update(readFileSync(file));
-h.update(cleaned);
+for(const file of [...files,...preview])h.update(file).update(readFileSync(file));
+h.update(cleaned).update(previewHTML);
 const hash=h.digest('hex').slice(0,12);
 let html=current;
 const meta='<meta name="app-version" content="'+hash+'">';
@@ -27,6 +30,7 @@ for(const file of files){
  const re=new RegExp('(href|src)="'+escaped+'(?:\\?v=[^"]*)?"','g');
  html=html.replace(re,(_match,attr)=>attr+'="'+file+'?v='+hash+'"');
 }
+writeFileSync(previewPath,previewHTML.replace(/(href|src)="([^"]+\.(?:js|css))"/g,(_,attr,file)=>attr+'="'+file+'?v='+hash+'"'));
 writeFileSync(htmlPath,html);
 writeFileSync('version.json',JSON.stringify({version:hash})+'\n');
 process.stdout.write('Release version '+hash+'\n');
