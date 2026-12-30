@@ -29,9 +29,23 @@
 
 /* The stage and bank keep their dimensions through validation and completion. */
 .k-board{height:100cqh;width:100cqw;display:grid;place-items:center;container-type:size;border-radius:16px}
-.k-cross{--unit:min(calc(94cqw / var(--w)),calc(94cqh / var(--h)),104px);display:grid;grid-template-columns:repeat(var(--w),var(--unit));grid-auto-rows:var(--unit);font-size:calc(var(--unit)*.59)}
+.k-cross{--unit:min(calc(94cqw / var(--w)),calc(94cqh / var(--h)),104px);display:grid;grid-template-columns:repeat(var(--w),var(--unit));grid-template-rows:repeat(var(--h),var(--unit));font-size:calc(var(--unit)*.59)}
 .k-cross span,.k-field,.k-node span{display:grid;place-items:center;padding:0;color:#213f37;font-weight:700;line-height:1}
-.k-cross span,.k-cross button{margin:3%;border-radius:13%}
+.band{margin:2px;border-radius:calc(var(--unit)*.2);border:2px solid var(--edge);background:var(--fill)}
+.band-0{--edge:#a5c2e9;--fill:#e6eefb}
+.band-1{--edge:#dfa8b6;--fill:#fae8ec}
+.band-2{--edge:#95c6a9;--fill:#e5f3e8}
+.band-3{--edge:#bca8e1;--fill:#eee9f9}
+.band-cell{position:relative;min-width:0;min-height:0}
+.k-cross .band-cell>*{width:100%;height:100%;margin:0;border-radius:18%}
+.k-cross .band-cell:not(.shared) span{border:0;background:none}
+.k-cross .shared span{border-color:#90ad9f}
+.k-cross .k-field:where(:not(.current,.bad)){background:#fffefa;border-color:#428974}
+.k-cross .k-field:empty::after{color:#428974;font-size:1em}
+.k-cross .current:empty::after{color:#97530c}
+.band-cell.split-v::before,.band-cell.split-h::before{content:"";position:absolute;background:#476e6355}
+.band-cell.split-v::before{left:15%;right:15%;height:2px;top:-1px}
+.band-cell.split-h::before{top:15%;bottom:15%;width:2px;left:-1px}
 .k-cross span,.k-node span{background:#fffefa;border:1.5px solid #bdd1c6}
 .k-field{font-size:inherit;background:#e2f2eb;border:2px solid #82aa9a;border-radius:10px;min-width:0;min-height:0;position:relative}
 .k-field:empty::after{content:"？";color:#60887b;font-size:.7em}
@@ -67,12 +81,30 @@
 .k-node.joint>*{border-width:3px;border-color:#6496bb}
 .k-node.joint .current{border-color:#bb7213}
 .k-node.joint .bad{border-color:#c04751}
+#tools .k-bank button.suggested{background:#fff1a5;border-color:#a86800;box-shadow:0 0 0 3px #e69e19,0 0 13px #ffc747}
+.k-form .k-field{border:2px dashed #96b4a7;background:#fffefa}
+.k-form .k-field:empty::after{content:none}
+.k-form .k-field:not(:empty){border:1px solid #bad4ca;background:#ebf6ef}
+.k-form .k-field.current{background:#fff1bd!important;border:2px solid #bb7213}
+.k-form .k-field.bad{border-color:#c04751;color:#b31d34}
+.k-form .k-field svg{position:absolute;inset:2%;width:96%;height:96%;pointer-events:none}
+.k-form:is(.frame,.gate) button:nth-child(2){width:51%;height:49%;right:24%;bottom:23%}
+.k-form.gate button:nth-child(2){bottom:11%;height:42%}
+.k-form.fixed button{opacity:1;pointer-events:none}
+.k-form.fixed:not(.merge) button{visibility:hidden}
+.k-node.joint>:not(.bad,.current){background:#dcedff;border:3px solid #4b7ea5;box-shadow:inset 0 0 0 3px white}
+.k-node.joint>*{border-radius:32%}
+.words-finished{width:98%;height:calc(98% - clamp(76px,12vw,112px));align-self:end;margin-bottom:1cqh;display:block}
 .k-board.complete{outline:3px solid #df9b14;box-shadow:0 0 13px #ecac3680;animation:board-win 1s ease-out}
 .k-board.complete .k-field{pointer-events:none;background:#ffecad;color:#704506;border-color:#dca530}
 body:has(.k-board.complete) .k-bank{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
- .k-board.complete .k-form button{animation:fuse .7s ease-in calc(var(--order)*.2s) both}
- .k-board.complete .k-form strong{animation:form-letter .55s ease-out calc(.5s + var(--order)*.2s) both}
+ .words-finished>path,.word-card rect{animation:word-in .3s .5s both}
+ @keyframes word-in{from{opacity:0}to{opacity:1}}
+ .k-form:not(.fixed) .placed svg{animation:part-in .2s ease-out}
+ @keyframes part-in{from{opacity:.2;transform:translateY(-8%) scale(.88)}}
+ .k-form.fixed.merge button{animation:fuse .55s ease-in both}
+ .k-form.fixed.merge strong{animation:form-letter .4s ease-out .35s both}
  .k-board.complete :is(.k-cross,.k-route) .k-field{animation:letter-gold .43s ease-out calc(var(--i)*.11s) both}
  body:has(.k-board.complete) .medal{animation-delay:1.22s!important}
  .k-board.complete{outline-color:transparent;box-shadow:none;animation:kanji-win .65s 1.22s forwards}
@@ -81,4 +113,4 @@ body:has(.k-board.complete) .k-bank{visibility:hidden}
  @keyframes form-letter{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.08)}100%{opacity:1}}
  @keyframes letter-gold{0%{background:#e2f2eb}50%{transform:scale(1.1);box-shadow:0 0 12px #fdca44}}
 }
-@media(prefers-reduced-motion:reduce){.k-board.complete .k-form button{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.k-form.fixed.merge button{visibility:hidden}}

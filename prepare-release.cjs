@@ -4,7 +4,7 @@
 const {createHash}=require('node:crypto');
 const {readFileSync,writeFileSync}=require('node:fs');
 const files=['compact-search.js','play-ui.js','app.js','style.css','puzzles.js','sudoku-bank.js','store.js','large-bank.js','wordplay-bank.js','wordplay.js','kanji-cross.js','kanji-nankuro.js','kanji-wordplay.js','kanji.js'];
-const preview=['square-test/kanji-boards.js','square-test/boards.js','square-test/square.css','square-test/square.js','square-test/samples.js','square-test/samples.css','square-test/examples.js'];
+const preview=['clear-stamp.svg','square-test/kanji-boards.js','square-test/boards.js','square-test/square.css','square-test/square.js','square-test/samples.js','square-test/samples.css','square-test/examples.js'];
 const previews=['square-test/index.html','square-test/samples.html'].map(previewPath=>{
 const previewHTML=readFileSync(previewPath,'utf8').replace(/\?v=[a-f0-9]{12}/g,'');
 return {previewPath,previewHTML};
