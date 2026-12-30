@@ -36,7 +36,7 @@ function openGame(m,l,skip=false){
  $('.lv').onclick=e=>{const k=+e.target.closest('button')?.dataset.level;if(k)initial&&k>1?ask('難易度 '+k,'通常を累計'+(k*(k-1)*5)+'回クリアすると解放されます。'):openGame(m,k)}
  $('.modes').onclick=e=>{const i=+e.target.closest('button')?.dataset.mode;if(Number.isInteger(i))initial&&i?ask(modes[i],'通常の難易度'+(i+3)+'に到達すると解放されます。',[['見本を試す',()=>{initial=false;openGame(i,1)}]]):openGame(i,i===m?lv:1)}
  if(!p){$('.stage').innerHTML='<h2>問題作成中</h2>';controls();return}
- $('#rule').textContent=['数字と同じマス数で囲みます','↕ 縦長　↔ 横長　□ 正方形','周りの長さを数字に合わせます'][m]
+ $('#rule').innerHTML=['数字と同じマス数で囲みます',symbol('↕')+' 縦長　'+symbol('↔')+' 横長　□ 正方形','周りの長さを数字に合わせます'][m]
  $('.stage').innerHTML='<div id="board" aria-label="'+n+'かける'+n+'の盤面"></div>'
  const board=$('#board');board.style.setProperty('--n',n);board.style.setProperty('--unit',100/n+'%')
  board.onpointerdown=down;board.onpointermove=move;board.onpointerup=up;board.onpointercancel=()=>{hand=anchor=null;paint()};board.oncontextmenu=e=>e.preventDefault()
@@ -52,8 +52,13 @@ function controls(){
 }
 function msg(text,cls=''){const e=$('#guide');e.className=cls;e.textContent=text}
 function outline(b,fill,edge){return '<div class="box" style="'+pos(b.a)+'width:'+b.w*100/n+'%;height:'+b.h*100/n+'%;--edge:'+edge+';--fill:'+fill+'"></div>'}
+function symbol(s){
+ if(s==='□')return s
+ const vertical=s==='↕'
+ return '<svg class="direction" role="img" aria-label="'+(vertical?'縦長':'横長')+'" viewBox="0 0 24 24"><path transform="rotate('+(vertical?90:0)+' 12 12)" d="M2 12H22M8 6L2 12L8 18M16 6L22 12L16 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>'
+}
 function paint(){
- $('#board').innerHTML=Array.from({length:n*n},(_,i)=>'<div class="cell '+(p.blocks.includes(i)?'wall':'')+'" style="'+pos(i)+'"></div>').join('')+boxes.map(b=>outline(b,...palette[b.c])).join('')+'<div id="drag"></div>'+p.clues.map(q=>'<div class="clue '+(q===hint?.q?'hlit':'')+'" style="'+pos(q.i)+'"><span>'+(q.v||q.s)+(q.v&&q.s?'<i>'+q.s+'</i>':'')+'</span></div>').join('')
+ $('#board').innerHTML=Array.from({length:n*n},(_,i)=>'<div class="cell '+(p.blocks.includes(i)?'wall':'')+'" style="'+pos(i)+'"></div>').join('')+boxes.map(b=>outline(b,...palette[b.c])).join('')+'<div id="drag"></div>'+p.clues.map(q=>'<div class="clue '+(q===hint?.q?'hlit':'')+'" style="'+pos(q.i)+'"><span>'+(q.v||symbol(q.s))+(q.v&&q.s?'<i>'+symbol(q.s)+'</i>':'')+'</span></div>').join('')
  controls()
  msg('なぞって囲む　タップで消す')
  if(won()){
@@ -86,7 +91,14 @@ function up(e){
  if(!p.blocks.includes(start)){
  anchor=start;$('#drag').innerHTML=outline(b,'#5eabcf40','#217398');return msg('反対側の角をタップしてください。')}
  }
- const fail=t=>msg(t,'alert')
+ const fail=t=>{
+  const drag=$('#drag')
+  drag.innerHTML=outline(b,'#eb886331','#bd5637')
+  const rejected=drag.firstElementChild
+  rejected.classList.add('rejected')
+  setTimeout(()=>rejected.remove(),750)
+  msg(t,'alert')
+ }
  if(p.blocks.some(x=>list.includes(x)))return fail('しま模様を避けて囲んでください。')
  if(boxes.some(o=>cells(o).some(x=>list.includes(x))))return fail('囲んだ所と重なっています。')
  const qs=p.clues.filter(q=>list.includes(q.i));if(qs.length!==1)return fail((mode===1?'記号':'数字')+'を１つだけ入れてください。')
