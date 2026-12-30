@@ -9,7 +9,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const click=async q=>ev('document.querySelector('+JSON.stringify(q)+').click()');
  const installMock=()=>ev('window.testPosts=[];window.testFailure=false;window.testAuth=false;window.realFetch=window.fetch;window.fetch=async (url,opts)=>{if(url===RECORD_RECEIVER){testPosts.push(JSON.parse(opts.body));if(testFailure)throw Error("offline");return {status:testAuth?401:200,ok:!testAuth,json:async()=>({ok:true})};}return realFetch(url,opts);};true');
  await send('Runtime.enable');await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:820,height:1180,deviceScaleFactor:1,mobile:false});await send('Page.navigate',{url:'http://127.0.0.1:18784/'});await wait(400);await ev('localStorage.clear()');await send('Page.reload');await wait(350);await installMock();
- assert.equal(await ev('document.querySelectorAll(".game-card").length'),6);assert.equal(await ev('document.querySelectorAll(".card-wait").length'),0);
+ assert.equal(await ev('document.querySelectorAll(".game-card").length'),7);assert.equal(await ev('document.querySelectorAll(".card-wait").length'),0);
  // No registered device: home doesn't solicit recording, settings allow registration without sending.
  await click('[data-a="home-settings"]');await click('[data-a="record-code-open"]');await ev('document.querySelector("#record-code").value="test-only"');await click('[data-a="record-code-submit"]');assert.equal(await ev('testPosts.length'),0);assert.equal(await ev('state.dailyRecordConsent'),true);await click('[data-a="record-close"]');
  // Existing registered monthly device: a one-time choice, not a silent frequency change.

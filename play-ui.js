@@ -1,14 +1,31 @@
 'use strict';
 const PlayUI=(()=>{
- const flag='puzzle-biyori/square-test',key='puzzle-biyori/trial-v2';
+ const flag='puzzle-biyori/square-test',stock=[15,25,35,45];
+ let key='puzzle-biyori/expansion-v1';
  let enabled=false,progress={};
  try{
   enabled=localStorage.getItem(flag)==='1';
-  if(enabled)progress=JSON.parse(localStorage.getItem(key)||'{}')||{};
+  if(enabled)key='puzzle-biyori/trial-v2';
+  progress=JSON.parse(localStorage.getItem(key)||'{}')||{};
  }catch{}
  function save(){
   try{localStorage.setItem(key,JSON.stringify(progress))}catch{}
  }
+ function reset(){
+  for(const k of Object.keys(progress))delete progress[k]
+  save()
+ }
+ function modeScore(kind,m){return Object.entries(progress[kind]?.done||{}).reduce((n,[id,c])=>n+(id.startsWith(m+':')?c:0),0)}
+ function levelFor(kind,m){
+  if(enabled)return 10
+  const n=modeScore(kind,m)
+  let lv=1
+  while(lv<10&&n>=lv*(lv+1)*5)lv++
+  return lv
+ }
+ function serial(kind,m,l){return enabled?0:progress[kind]?.done?.[m+':'+l]||0}
+ function remaining(kind,m,l){return Math.max(0,(stock[l-1]||0)-serial(kind,m,l))}
+ function hasStock(kind,m){return stock.some((_,i)=>i<levelFor(kind,m)&&remaining(kind,m,i+1)>0)}
  function score(kind){return Object.values(progress[kind]?.done||{}).reduce((a,b)=>a+b,0)}
  function complete(kind,id){
   const group=progress[kind]??={};
@@ -20,12 +37,14 @@ const PlayUI=(()=>{
   return '<div class="large-mode"><div class="difficulty-caption">モード</div><div class="mode-segment">'+labels.map((label,i)=>
    '<button type="button" '+actions[i]+' class="'+(i===index?'active':'')+'" aria-pressed="'+(i===index)+'">'+label+'</button>').join('')+'</div></div>'
  }
- function mast(name,category,total,tabs,count,level,available){
+ function mast(name,category,total,tabs,count,level,available,kind,mode){
   const levels=Array.from({length:count},(_,i)=>{
    const n=i+1;
-   return '<button class="level-choice'+(level===n?' active':'')+(n>available?' exhausted':'')+'" data-level="'+n+'" data-do="lv'+n+'" aria-label="難易度'+n+'" aria-pressed="'+(level===n)+'">'+n+(n>available?'<span class="level-empty-mark">−</span>':'')+'</button>'
+   if(!enabled&&n>levelFor(kind,mode))return '<button class="level-choice locked" disabled aria-label="難易度'+n+' 未開放">'+n+'</button>'
+   const empty=enabled?n>available:!remaining(kind,mode,n)
+   return '<button class="level-choice'+(level===n?' active':'')+(empty?' exhausted':'')+'" data-level="'+n+'" data-do="lv'+n+'" aria-label="難易度'+n+'" aria-pressed="'+(level===n)+'">'+n+(empty?'<span class="level-empty-mark">−</span>':'')+'</button>'
   }).join('')
-  return heading(name,total,tabs,'<div class="level-choices" role="group" aria-label="難易度">'+levels+'</div>',level<=available?1:0)
+  return heading(name,total,tabs,'<div class="level-choices" role="group" aria-label="難易度">'+levels+'</div>',enabled?(level<=available?1:0):remaining(kind,mode,level))
  }
  function heading(name,total,tabs,choices,remaining){
   return '<section class="trial-head"><div class="trial-summary"><h1>'+name+'</h1><div class="achievement">クリア <b>'+total+'</b> 回　残り <span class="stock">'+remaining+'</span> 問</div></div>'+
@@ -35,7 +54,7 @@ const PlayUI=(()=>{
   return l===1&&Object.entries(progress[kind]?.done||{}).reduce((n,[id,c])=>n+(id.startsWith(mode+':')?c:0),0)<10
  }
  // Recheck after foregrounding, when the first viewport size can still be transient.
- if(enabled){
+ {
   document.documentElement.classList.add('trial')
   let raf,later,settled;
   function measure(){
@@ -54,5 +73,5 @@ const PlayUI=(()=>{
   document.addEventListener('visibilitychange',refresh);
   refresh()
  }
- return {enabled,flag,progress,save,score,complete,modes,mast,heading,explain}
+ return {enabled,flag,stock,levelFor,serial,remaining,hasStock,reset,progress,save,score,complete,modes,mast,heading,explain}
 })();
