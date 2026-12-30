@@ -34,3 +34,7 @@
  .paints{gap:clamp(7px,1.8vw,12px)}
  #tools .choices button{min-height:40px}
 }
+.portal{animation:warp-pulse 1.85s ease-in-out infinite}
+@keyframes warp-pulse{50%{opacity:.53;filter:drop-shadow(0 0 6px #9850f5)}}
+.warp-light{position:fixed;top:-10px;left:-10px;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 0 5px 4px #bea3ff,0 0 14px 8px #7738db;pointer-events:none;z-index:62}
+@media(prefers-reduced-motion:reduce){.portal{animation:none}}

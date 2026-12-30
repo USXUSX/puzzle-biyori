@@ -1513,23 +1513,55 @@ body.is-kanji .wp-skeleton-words .wp-word-grid{gap:5px}
 .kanji-test{grid-column:3}
 .kanji-test .card-art{background:linear-gradient(140deg,#f9edcf,#f3d9a9);color:#90552a}
 .kmark{font:700 min(8vw,9vh,80px) serif;border:2px solid;padding:3px 10px;border-radius:8px}
-.trial-tag{position:absolute;left:4px;bottom:4px;padding:3px 6px;border-radius:7px;background:#205946;color:#fff;font-size:clamp(11px,1.7vw,15px);font-weight:700}
-.sample-picker{padding:22px;border:0;border-radius:20px;background:#fffdf8;width:min(92vw,380px);text-align:center;color:#234536}
-.sample-picker::backdrop{background:#12362c77}
-.sample-picker button{display:block;width:100%;margin-top:12px;padding:15px 6px;font-size:19px;border-radius:12px;background:#e8efe6;font-weight:700}
-.sample-picker .trial-mode{background:#245f4a;color:#fff}
-
 /* Opt-in completion row replaces the action controls without resizing the stage. */
 .test-cleared .ink-switch{visibility:hidden;pointer-events:none}
 .clear-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(5px,1.5vw,14px);height:100%;max-width:780px;margin:auto;text-align:center}
 .clear-bar button{border:1px solid #8da998;border-radius:12px;padding:0 clamp(9px,2vw,21px);background:#fffdfa;font-weight:750;min-height:44px;white-space:nowrap;color:#245742;font-size:clamp(15px,2.35vw,20px)}
-.clear-bar .bar-next{background:#24624c;color:white;border-color:#24624c}
 .clear-bar [role=status]{color:#166147;font-weight:800;font-size:clamp(17px,2.9vw,24px);line-height:1.12;overflow-wrap:anywhere}
-.clear-bar .art-title{color:#a5412e;margin-inline-start:.5em}
+.clear-bar .art-title{color:#000;margin-inline-start:.5em}
 .clear-bar small{display:block;font-size:clamp(12px,1.9vw,16px);color:#73501b;line-height:1.2}
 @media(max-width:560px){
  .game-footer:has(.clear-bar){padding-inline:6px}
  .clear-bar .art-title{display:block;font-size:15px;margin:0}
  .clear-bar:has(small) [role=status]{font-size:15px}
  .clear-bar:has(small) .art-title{display:inline;font-size:14px}
+}
+
+/* Keep the board geometry and the existing footer when a puzzle ends. */
+body.is-playing .game-mast.play-mast{grid-template-columns:minmax(0,1fr) minmax(190px,30%) auto;gap:10px;align-items:center}
+.play-mast .large-mode{margin:0;align-self:center}
+.play-mast .mode-segment{max-width:340px}
+.play-mast .mode-segment button{min-height:44px;font-size:clamp(15px,2vw,19px)}
+.play-mast .mode-segment button.active{background:#245f57}
+.play-mast [data-mode],.play-mast [data-do^=mode]{white-space:normal}
+@media(max-width:760px){
+ body.is-playing .game-mast.play-mast{grid-template-columns:1fr auto;gap:6px;padding-block:2px}
+ .play-mast .mast-identity{grid-column:1/-1}
+ body.is-playing .play-mast .game-heading{flex-direction:row;align-items:center;justify-content:space-between}
+ body.is-playing .play-mast .achievement>span{display:none}
+ .play-mast .mode-segment button{font-size:clamp(13px,2.7vw,17px);padding:5px 1px}
+ .play-mast .mode-segment:has([data-mode]),.play-mast .mode-segment:has([data-do^=mode]){display:grid;grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:510px){
+ body.is-playing .game-mast.play-mast{grid-template-columns:1fr}
+ .play-mast .large-mode .difficulty-caption,.play-mast .game-category{display:none}
+ .play-mast .mode-segment{max-width:none}
+ .play-mast .mode-segment button{font-size:15px;min-height:39px}
+ body.is-playing .play-mast .levels-panel{flex-direction:row;justify-content:center;gap:8px}
+ body.is-playing .play-mast .level-choices{display:flex;flex-wrap:wrap;justify-content:center}
+}
+.clear-bar{max-width:530px;grid-template-columns:calc(20% - 2px) minmax(0,1fr) auto;gap:4px}
+.clear-bar .bar-home{display:grid;place-items:center;background:transparent;border:0;color:#315d49;padding:0;height:100%}
+.clear-bar .bar-home svg{stroke-width:2.7}
+.clear-bar .bar-next,#tools button.advance{background:#b64113;color:white;border-color:#9d350c;box-shadow:0 2px 0 #862e0c;font-weight:800}
+.clear-bar .bar-next{padding-inline:clamp(8px,2vw,17px);font-size:clamp(15px,2.5vw,20px)}
+.clear-bar strong{display:inline-block;border:2px solid #bf790d;background:#fff3be;color:#804005;border-radius:9px;padding:.15em .43em;white-space:nowrap}
+body:has(.clear-bar) :is(.sudoku-board,.nono-grid,.cross-board,.nk-board,.link-board,.wordplay-grid,#board,.picture,.roads,.cross-kanji,.chain,.make){
+ outline:3px solid #df9b14;outline-offset:0;box-shadow:0 0 13px #ecac3680;animation:board-win 1.2s ease-out
+}
+@keyframes board-win{0%,52%{outline-color:#ffbf20;box-shadow:0 0 0 4px #ffd243,0 0 27px 9px #ffc43299}}
+@media(prefers-reduced-motion:reduce){body:has(.clear-bar) .main-content *{animation:none!important}}
+@media(min-width:761px){
+ body.is-playing .game-mast.play-mast:has([data-mode], [data-do^=mode]){grid-template-columns:minmax(0,1fr) minmax(289px,36%) auto}
+ .play-mast [data-mode],.play-mast [data-do^=mode]{flex:1 0 auto;white-space:nowrap;font-size:clamp(15px,1.9vw,17px)}
 }
