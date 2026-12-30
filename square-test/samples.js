@@ -25,16 +25,40 @@ const range=n=>Array.from({length:n},(_,i)=>i),count=isL?7:5
 const button=(s,act,cls='')=>'<button class="'+cls+'" data-do="'+act+'">'+s+'</button>'
 const mixed=(str,seed)=>[...new Set(str)].sort((a,b)=>Math.sin(a.charCodeAt(0)*seed)-Math.sin(b.charCodeAt(0)*seed))
 let mode=0,level=1,q,state,undos,redos,hints,phase,won,ink,active,drag,answer,bank
+const group=PlayUI.progress[kind]??={}
+const slots=group.slots??={}
+let base=0
+try{base=JSON.parse(localStorage.getItem('trial/puzzle-biyori/v1'))?.gameStats?.[kind]?.clears||0}catch{}
+function save(){
+ if(!state||isK&&level===5)return
+ const id=mode+':'+level
+ if(won)delete slots[id]
+ else slots[id]={state,undos,redos,hints,phase,ink,active}
+ PlayUI.save()
+}
+window.addEventListener('pagehide',save)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
 const goHome=()=>location.replace('../')
 $('#home').onclick=goHome
 function message(t,c=''){$('#guide').className=c;$('#guide').textContent=t}
-function start(m,l){
+function start(m,l,reset=false){
+ save()
+ group.mode=m
+ ;(group.levels??={})[m]=l
+ const id=m+':'+l
+ if(reset)delete slots[id]
+ PlayUI.save()
  mode=m;level=l;won=false;undos=[];redos=[];phase=0;ink=1;active=drag=null
  q=isK?null:isL?links[l-1]:pictures[l-1]
  hints=isL?q.paths.length-1:isK?3+Math.floor((l-1)/2):2+l
  state=isK?{step:0,parts:[],chain:''}:isL?q.paths.map(()=>[]):Array(q[1].join('').length).fill(0)
- main.innerHTML='<section id="mast"><div><h1>'+title+'</h1><small>テスト ・ 記録なし</small></div><div class="lv"><span>難易度</span>'+range(count).map(i=>button(i+1,'lv'+(i+1),i+1===l?'active':isK&&i===4?'empty':'')).join('')+'</div>'+(isK?'<div class="modes">'+types.map((t,i)=>button(t,'mode'+i,m===i?'active':'')).join('')+'</div>':'')+'</section><div id="rule"></div><div class="stage"></div><div id="tools"></div><div id="guide" role="status"></div>'
- if(isK&&l===5){$('.stage').innerHTML='<h2>問題作成中</h2>';footer.innerHTML=button('ホームへ','home');return}
+ if(slots[id])({state,undos,redos,hints,phase,ink,active}=slots[id])
+ const tabs=isK?PlayUI.modes(types,m,types.map((_,i)=>'data-do="mode'+i+'"')):
+  isL?PlayUI.modes(['通常','しかけ'],1,['data-do="normal"','data-do="current"']):
+  PlayUI.modes(['通常','大作','カラー'],2,['data-do="normal"','data-do="large"','data-do="current"'])
+ main.innerHTML=PlayUI.mast(title,isK?'ことば':isL?'線をつなぐ':'絵をつくる',base+PlayUI.score(kind),tabs,count,l,isK?4:count)+
+  '<div id="rule"></div><div class="stage"></div><div id="tools"></div><div id="guide" role="status"></div>'
+ if(isK&&l===5){$('.stage').innerHTML='<h2>この難易度の問題は作成中です</h2>';footer.innerHTML='<div class="bottom-actions"><button class="icon-btn" data-do="home" aria-label="ホーム">'+svg('home',32)+'</button></div>';return}
  if(isK)kanji()
  else if(isL)link()
  else paint()
@@ -44,7 +68,7 @@ function actions(){
  if(won){
   const last=level===(isK?4:count)
   const name=!isK&&!isL?'<span class="art-title">'+q[0]+'</span>':''
-  footer.innerHTML='<div class="clear-bar">'+button('ホームへ','home','bar-home')+'<div role="status"><strong>クリア！</strong>'+name+'</div>'+button(last?'もう一度':'次の見本',last?'again':'next','bar-next')+'</div>'
+  footer.innerHTML='<div class="clear-bar">'+'<button class="bar-home" data-do="home" aria-label="ホーム">'+svg('home',32)+'</button>'+'<div role="status"><strong>クリア！</strong>'+name+'</div>'+button(last?'もう一度':'次の問題へ',last?'again':'next','bar-next')+'</div>'
   return
  }
  footer.innerHTML='<div class="bottom-actions">'+['home','undo','redo','hint','reset'].map((k,i)=>'<button class="icon-btn" data-do="'+k+'" aria-label="'+['ホーム','戻す','進む','ヒント','やり直す'][i]+'" '+([false,won||!undos.length,won||!redos.length,won||!hints||(isK&&mode!==2&&state.parts.join('')===answer),false][i]?'disabled':'')+'>'+svg(k)+(i===3?'<span class="count-badge">'+hints+'</span>':'')+'</button>').join('')+'</div>'
@@ -57,19 +81,28 @@ function rewind(from,to){
  actions()
 }
 function finish(){
- won=true;message('');actions()
+ if(won)return
+ won=true
+ PlayUI.complete(kind,mode+':'+level);save()
+ $('.achievement b').textContent=base+PlayUI.score(kind)
+ message('');actions()
 }
-const info=()=>ask(types[mode],isK?['中央に漢字を入れ、上から下、左から右に二字熟語を作ります。5問でクリアです。','意味に合う漢字を、左から右、上から下の順に組み立てます。同じ部品を何度も使えます。5問でクリアです。','一文字ずつつないで二字熟語を作ります。前の熟語の最後の字が次の熟語の最初の字です。'][mode]:isL?'同じ番号を指で結び、しま模様以外をすべて通ります。線の途中から引き直せます。\n◇ は同じ番号で通過。＋ は縦横に直進して交差。◎ はもう一つの ◎ に移動します。':'上と左の数字は、その色を続けて塗るマス数です。同色のかたまりの間は1マス以上空けます。違う色は隣り合っても構いません。色を選び、タップまたはなぞって塗ります。')
+const info=()=>ask(types[mode],isK?['中央に漢字を入れ、上から下、左から右に二字熟語を作ります。5問でクリアです。','意味に合う漢字を、左から右、上から下の順に組み立てます。同じ部品を何度も使えます。5問でクリアです。','一文字ずつつないで二字熟語を作ります。前の熟語の最後の字が次の熟語の最初の字です。'][mode]:isL?'同じ番号を指で結び、しま模様以外をすべて通ります。線の途中から引き直せます。\n◇ は同じ番号で通過。＋ は縦横に直進して交差。◎ に入ると、もう一つの ◎ へワープします。光った出口から続きを引きます。':'上と左の数字は、その色を続けて塗るマス数です。同色のかたまりの間は1マス以上空けます。違う色は隣り合っても構いません。色を選び、タップまたはなぞって塗ります。')
 $('#preview').onclick=info
 document.addEventListener('click',e=>{
  const key=e.target.closest('[data-do]')?.dataset.do
  if(!key||drag)return
  if(key==='home')return goHome()
- if(key==='again')return start(mode,level)
+ if(key==='normal'||key==='large')return location.replace('../#'+(key==='large'?'large':kind))
+ if(key==='again')return start(mode,level,true)
  if(key==='next')return start(mode,level+1)
  if(key.startsWith('lv'))return start(mode,+key.slice(2))
- if(key.startsWith('mode'))return start(+key.slice(4),1)
- if(key==='reset')return ask('やり直しますか？','この見本を最初から始めます。',[['最初から',()=>start(mode,level)]])
+ if(key.startsWith('mode')){
+  const m=+key.slice(4)
+  if(m!==mode)start(m,group.levels[m]||1)
+  return
+ }
+ if(key==='reset')return ask('やり直しますか？','この問題を最初から始めます。',[['最初から',()=>start(mode,level,true)]])
  if(won)return
  if(key==='undo')return rewind(undos,redos)
  if(key==='redo')return rewind(redos,undos)
@@ -134,7 +167,7 @@ function runs(s){
 function paint(){
  const grid=q[1],w=grid[0].length,h=grid.length
  answer=[...grid.join('')].map(Number)
- $('#rule').textContent='カラー　違う色は続けて塗れます'
+ $('#rule').textContent='違う色は続けて塗れます'
  $('.stage').innerHTML='<div class="picture '+(level===5?'dense':'')+'" style="--w:'+w+';--h:'+h+'"><span></span>'+range(w).map(x=>'<div class="top">'+runs(grid.map(r=>r[x]).join(''))+'</div>').join('')+grid.map((row,y)=>'<div class="side">'+runs(row)+'</div>'+range(w).map(x=>'<button data-cell="'+(y*w+x)+'" aria-label="'+(y+1)+'行'+(x+1)+'列"></button>').join('')).join('')+'</div>'
  palette();updatePaint()
  const el=$('.picture')
@@ -174,7 +207,7 @@ const near=(a,b)=>Math.abs(a%5-b%5)+Math.abs(Math.floor(a/5)-Math.floor(b/5))===
 const owner=i=>q.paths.findIndex(a=>a.includes(i))
 const end=i=>q.paths.findIndex(a=>a[0]===i||a.at(-1)===i)
 function link(){
- $('#rule').textContent='しかけ　'+[q.walls?'障害物':'',q.via?'◇ 通過点':'',q.bridge!=null?'＋ 立体交差':'',q.portal?'◎ トンネル':''].filter(Boolean).join('　')
+ $('#rule').textContent=[q.walls?'障害物':'',q.via?'◇ 通過点':'',q.bridge!=null?'＋ 立体交差':'',q.portal?'◎ ワープ':''].filter(Boolean).join('　')
  $('.stage').innerHTML='<svg class="roads" viewBox="0 0 500 500" aria-label="ナンバーリンクの盤面"></svg>'
  message('同じ番号を結び、すべてのマスを通ります')
  const el=$('.roads')
@@ -198,9 +231,14 @@ function link(){
   const i=where(e);if(i<0||i===drag.prev)return
   drag.prev=i
   const last=state[active].at(-1)
+  if(drag.exit!=null){
+   if(i!==drag.exit&&!near(i,drag.exit))return
+   drag.exit=null
+   if(i===last)return
+  }
   if(!near(last,i)&&(last%5===i%5||Math.floor(last/5)===Math.floor(i/5))){
    const d=Math.sign(i-last)*(last%5===i%5?5:1)
-   for(let a=last+d;a!==i&&active!=null;a+=d)if(!extend(a))return
+   for(let a=last+d;a!==i&&active!=null;a+=d)if(!extend(a)||drag.exit!=null)return
   }
   if(active!=null)extend(i)
  }
@@ -214,9 +252,21 @@ function extend(i){
  if(a.includes(i)||k>=0&&k!==active||q.via?.includes(i)&&owner(i)!==active)return false
  if(state.some(b=>b.includes(i)&&(i!==q.bridge||Math.abs(i-b[b.indexOf(i)-1])===Math.abs(i-last))))return false
  remember();a.push(i)
- if(q.portal?.includes(i))a.push(q.portal.find(x=>x!==i))
+ if(q.portal?.includes(i)){
+  const exit=q.portal.find(x=>x!==i)
+  a.push(exit);if(drag)drag.exit=exit;warp(i,exit)
+ }
  if(k===active)active=null
  drawLines();actions();return true
+}
+function warp(from,to){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const el=$('.roads'),r=el.getBoundingClientRect(),dot=document.createElement('span')
+ dot.className='warp-light';dot.setAttribute('aria-hidden','true')
+ const coords=i=>{const [x,y]=point(i);return 'translate('+(r.x+x*r.width/500)+'px,'+(r.y+y*r.height/500)+'px)'}
+ document.body.append(dot)
+ const a=dot.animate([{transform:coords(from)+' scale(.5)',opacity:0},{transform:coords(from),opacity:1,offset:.18},{transform:coords(to),opacity:1,offset:.68},{transform:coords(to)+' scale(2.4)',opacity:0}],{duration:660,easing:'ease-in-out'})
+ a.onfinish=a.oncancel=()=>dot.remove()
 }
 function drawLines(){
  let html='<defs><pattern id="wall" width="15" height="15" patternUnits="userSpaceOnUse"><rect width="15" height="15" fill="#576963"/><path d="M0 15L15 0" stroke="#789089" stroke-width="4"/></pattern></defs>'
@@ -226,15 +276,13 @@ function drawLines(){
   if(i===q.bridge)html+='<path d="M'+(x-35)+' '+y+'h70M'+x+' '+(y-35)+'v70" stroke="#a7b6b3" stroke-width="19"/>'
  }
  state.forEach((a,k)=>{
-  a.slice(1).forEach((v,j)=>{
-   if(!near(a[j],v))return
-   const d='M'+point(a[j]).join(' ')+'L'+point(v).join(' ')
-   html+='<path d="'+d+'" stroke="white" stroke-width="24"/><path d="'+d+'" stroke="'+colors[k+1]+'" stroke-width="16" stroke-linecap="round"/>'
-  })
+  if(a.length<2)return
+  const d=a.map((v,j)=>(j&&near(a[j-1],v)?'L':'M')+point(v).join(' ')).join(' ')
+  html+='<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'" stroke="white" stroke-width="24"/><path d="'+d+'" stroke="'+colors[k+1]+'" stroke-width="16"/></g>'
  })
  for(let i=0;i<25;i++){
   const [x,y]=point(i),k=end(i),t=owner(i)
-  if(q.portal?.includes(i))html+='<circle cx="'+x+'" cy="'+y+'" r="33" stroke="#5d4193" stroke-width="8" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="20" stroke="#5d4193" stroke-width="4" fill="none"/>'
+  if(q.portal?.includes(i))html+='<g class="portal"><circle cx="'+x+'" cy="'+y+'" r="33" stroke="#5d4193" stroke-width="8" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="20" stroke="#5d4193" stroke-width="4" fill="none"/></g>'
   if(k>=0||q.via?.includes(i)){
    html+='<g transform="translate('+x+' '+y+')">'+(k>=0?'<circle r="32" fill="'+colors[k+1]+'"/>':'<rect x="-24" y="-24" width="48" height="48" transform="rotate(45)" fill="white" stroke="'+colors[t+1]+'" stroke-width="5"/>')+'<text text-anchor="middle" y="12" font-size="36" font-weight="800" fill="'+(k===3?'#332300':k>=0?'white':colors[t+1])+'">'+(t+1)+'</text></g>'
   }
@@ -251,6 +299,8 @@ function lineHint(){
  if(k<0)return
  remember();active=null;hints--
  state=state.map((a,i)=>i===k?[...q.paths[k]]:a.some(x=>x!==q.bridge&&q.paths[k].includes(x))?[]:a)
+ const pair=state[k].filter(i=>q.portal?.includes(i))
+ if(pair.length===2)warp(...pair)
  drawLines();checkLines()
 }
-start(0,1)
+start(group.mode||0,group.levels?.[group.mode||0]||1)

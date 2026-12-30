@@ -12,30 +12,43 @@ const icons={
 const svg=(name,size=27)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
 const $=s=>document.querySelector(s),main=$('main'),footer=$('nav'),popup=$('dialog')
 const modes=['通常','数字なし','周囲の長さ'],labels=['メニューへ','戻す','進む','ヒント','最初から'],palette=[['#c1e7db','#267467'],['#fce2b1','#b37322'],['#cfdef8','#446aa1'],['#e6d6ef','#885f9e'],['#ffd4cb','#b75d47'],['#dfeac3','#678940']]
-let mode=0,lv=1,initial=false,p,n,boxes=[],redo=[],hand=null,anchor=null,hint=null,uses=0,history=[],cache={}
+let mode=0,lv=1,p,n,boxes=[],redo=[],hand=null,anchor=null,hint=null,uses=0,history=[],cache=(PlayUI.progress.square??={}).slots??={}
 function ask(title,text,options=[]){
  popup.replaceChildren()
  for(const [tag,v] of [['h2',title],['p',text]]){const e=document.createElement(tag);e.textContent=v;popup.append(e)}
  for(const [name,fn] of [...options,['閉じる',null]]){const b=document.createElement('button');b.textContent=name;if(fn)b.className='primary';b.onclick=()=>{popup.close();fn?.()};popup.append(b)}
  popup.showModal()
 }
-function preview(){ask('四角わけの画面確認','各モードの難易度1〜4に見本が1問ずつあります。\n本番の記録には影響しません。',[['初期状態で見る',()=>{initial=true;cache={};openGame(0,1,true)}],['全モードを試す',()=>{initial=false;openGame(mode,lv)}],['ホームを見る',goHome]])}
-$('#preview').onclick=preview
+$('#preview').onclick=()=>ask('四角わけ',[
+ '数字が一つずつ入るように長方形に分けます。数字はマスの数です。',
+ '記号が一つずつ入るように長方形に分けます。矢印は長い辺の向き、□ は正方形です。',
+ '数字が一つずつ入るように長方形に分けます。数字は周囲の長さです。'
+][mode]+'\nなぞって囲み、タップで消せます。')
 function goHome(){location.replace('../')}
 $('#home').onclick=goHome
-function cleared(){return Object.keys(cache).filter(k=>k.startsWith(mode+':')&&cache[k].boxes.length===boards[mode][+k.split(':')[1]-1]?.clues.length).length}
-function save(){if(p)cache[mode+':'+lv]={boxes,uses,history,redo}}
+const group=PlayUI.progress.square
+function save(){
+ if(!p)return
+ if(won())delete cache[mode+':'+lv]
+ else cache[mode+':'+lv]={boxes,uses,history,redo}
+ PlayUI.save()
+}
+window.addEventListener('pagehide',save)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
 function openGame(m,l,skip=false){
  if(!skip)save()
  mode=m;lv=l;p=boards[m][l-1];n=p?.n;anchor=hand=hint=null
  ;({boxes,uses,history,redo}=cache[m+':'+l]||{boxes:[],uses:0,history:[],redo:[]})
  document.body.dataset.theme='square';document.body.className='is-playing'
- const lock=svg('lock',15)
- main.innerHTML='<section id="mast"><div><h1>四角わけ</h1><small>クリア <b>'+cleared()+'</b> 回　テスト</small></div><div class="lv"><span>難易度</span>'+
- Array.from({length:m?5:7},(_,i)=>'<button data-level="'+(i+1)+'" class="'+(i+1===l?'active':initial&&i?'locked':i>=4?'empty':'')+'" aria-pressed="'+(i+1===l)+'">'+(i+1)+(initial&&i?lock:'')+'</button>').join('')+'</div><div class="modes">'+modes.map((t,i)=>'<button class="'+(i===m?'active':initial&&i?'locked':'')+'" data-mode="'+i+'" aria-pressed="'+(i===m)+'">'+(initial&&i?lock:'')+t+'</button>').join('')+'</div></section><div id="rule"></div><div class="stage"></div><div id="guide" role="status"></div>'
- $('.lv').onclick=e=>{const k=+e.target.closest('button')?.dataset.level;if(k)initial&&k>1?ask('難易度 '+k,'通常を累計'+(k*(k-1)*5)+'回クリアすると解放されます。'):openGame(m,k)}
- $('.modes').onclick=e=>{const i=+e.target.closest('button')?.dataset.mode;if(Number.isInteger(i))initial&&i?ask(modes[i],'通常の難易度'+(i+3)+'に到達すると解放されます。',[['見本を試す',()=>{initial=false;openGame(i,1)}]]):openGame(i,i===m?lv:1)}
- if(!p){$('.stage').innerHTML='<h2>問題作成中</h2>';controls();return}
+ group.mode=m
+ ;(group.levels??={})[m]=l
+ PlayUI.save()
+ const tabs=PlayUI.modes(modes,m,modes.map((_,i)=>'data-mode="'+i+'"'))
+ main.innerHTML=PlayUI.mast('四角わけ','囲む',PlayUI.score('square'),tabs,m?5:7,l,4)+
+  '<div id="rule"></div><div class="stage"></div><div id="guide" role="status"></div>'
+ $('.level-choices').onclick=e=>{const k=+e.target.closest('button')?.dataset.level;if(k&&k!==lv)openGame(m,k)}
+ $('.mode-segment').onclick=e=>{const i=+e.target.closest('button')?.dataset.mode;if(Number.isInteger(i)&&i!==m)openGame(i,group.levels[i]||1)}
+ if(!p){$('.stage').innerHTML='<h2>この難易度の問題は作成中です</h2>';controls();return}
  $('#rule').innerHTML=['数字と同じマス数で囲みます',symbol('↕')+' 縦長の長方形　'+symbol('↔')+' 横長の長方形　□ 正方形','周りの長さを数字に合わせます'][m]
  $('.stage').innerHTML='<div id="board" aria-label="'+n+'かける'+n+'の盤面"></div>'
  const board=$('#board');board.style.setProperty('--n',n);board.style.setProperty('--unit',100/n+'%')
@@ -62,9 +75,10 @@ function paint(){
  controls()
  msg('なぞって囲む　タップで消す')
  if(won()){
- save();$('#mast small b').textContent=cleared();msg('')
- const last=initial||lv===4
- footer.innerHTML='<div class="clear-bar"><button class="bar-home">ホームへ</button><div role="status"><strong>クリア！</strong></div><button class="bar-next">'+(last?'もう一度':'次の見本')+'</button></div>'
+ PlayUI.complete('square',mode+':'+lv)
+ save();$('.achievement b').textContent=PlayUI.score('square');msg('')
+ const last=lv===4
+ footer.innerHTML='<div class="clear-bar"><button class="bar-home" aria-label="ホーム">'+svg('home',32)+'</button><div role="status"><strong>クリア！</strong></div><button class="bar-next">'+(last?'もう一度':'次の問題へ')+'</button></div>'
  $('.bar-home').onclick=goHome
  $('.bar-next').onclick=()=>{if(last)delete cache[mode+':'+lv];openGame(mode,last?lv:lv+1,last)}
  }
@@ -127,4 +141,4 @@ function help(){
  }
  uses++;commit([...boxes.filter(b=>!cells(b).some(x=>cells(q).includes(x))),{...q,c:p.clues.indexOf(q)%6}])
 }
-openGame(0,1)
+openGame(group.mode||0,group.levels?.[group.mode||0]||1)
