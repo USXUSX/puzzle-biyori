@@ -41,6 +41,12 @@ function start(m,l){
  actions()
 }
 function actions(){
+ if(won){
+  const last=level===(isK?4:count)
+  const name=!isK&&!isL?'<span class="art-title">'+q[0]+'</span>':''
+  footer.innerHTML='<div class="clear-bar">'+button('ホームへ','home','bar-home')+'<div role="status"><strong>クリア！</strong>'+name+'</div>'+button(last?'もう一度':'次の見本',last?'again':'next','bar-next')+'</div>'
+  return
+ }
  footer.innerHTML='<div class="bottom-actions">'+['home','undo','redo','hint','reset'].map((k,i)=>'<button class="icon-btn" data-do="'+k+'" aria-label="'+['ホーム','戻す','進む','ヒント','やり直す'][i]+'" '+([false,won||!undos.length,won||!redos.length,won||!hints||(isK&&mode!==2&&state.parts.join('')===answer),false][i]?'disabled':'')+'>'+svg(k)+(i===3?'<span class="count-badge">'+hints+'</span>':'')+'</button>').join('')+'</div>'
 }
 function remember(){undos.push(structuredClone(state));redos=[]}
@@ -51,9 +57,7 @@ function rewind(from,to){
  actions()
 }
 function finish(){
- won=true;actions()
- message('クリア！　'+(!isK&&!isL?q[0]:''),'done')
- $('#guide').insertAdjacentHTML('beforeend',button(level===(isK?4:count)?'ホームへ':'次の見本',level===(isK?4:count)?'home':'next'))
+ won=true;message('');actions()
 }
 const info=()=>ask(types[mode],isK?['中央に漢字を入れ、上から下、左から右に二字熟語を作ります。5問でクリアです。','意味に合う漢字を、左から右、上から下の順に組み立てます。同じ部品を何度も使えます。5問でクリアです。','一文字ずつつないで二字熟語を作ります。前の熟語の最後の字が次の熟語の最初の字です。'][mode]:isL?'同じ番号を指で結び、しま模様以外をすべて通ります。線の途中から引き直せます。\n◇ は同じ番号で通過。＋ は縦横に直進して交差。◎ はもう一つの ◎ に移動します。':'上と左の数字は、その色を続けて塗るマス数です。同色のかたまりの間は1マス以上空けます。違う色は隣り合っても構いません。色を選び、タップまたはなぞって塗ります。')
 $('#preview').onclick=info
@@ -61,6 +65,7 @@ document.addEventListener('click',e=>{
  const key=e.target.closest('[data-do]')?.dataset.do
  if(!key||drag)return
  if(key==='home')return goHome()
+ if(key==='again')return start(mode,level)
  if(key==='next')return start(mode,level+1)
  if(key.startsWith('lv'))return start(mode,+key.slice(2))
  if(key.startsWith('mode'))return start(+key.slice(4),1)
@@ -71,7 +76,7 @@ document.addEventListener('click',e=>{
  if(key==='hint'&&hints){if(isK)kanjiHint();else if(isL)lineHint();else paintHint();actions();return}
  if(key.startsWith('pick'))choose(key.slice(4))
  if(key==='advance'){state.step++;state.parts=[];phase=0;undos=[];redos=[];message('');kanji();actions()}
- if(key.startsWith('ink')){ink=+key.slice(3);palette()}
+ if(key.startsWith('ink')){const pick=+key.slice(3);ink=pick>0&&pick===ink?0:pick;palette()}
 })
 // Kanji questions
 function kanji(){
@@ -152,7 +157,7 @@ function updatePaint(){
 }
 function checkPaint(){
  actions()
- if(answer.every((v,i)=>v===Math.max(0,state[i]))){$('#tools').innerHTML='';document.querySelectorAll('[data-cell]').forEach(e=>e.textContent='');finish()}
+ if(answer.every((v,i)=>v===Math.max(0,state[i]))){$('.paints').style.visibility='hidden';document.querySelectorAll('[data-cell]').forEach(e=>e.textContent='');finish()}
 }
 function paintHint(){
  const i=answer.findIndex((v,j)=>state[j]!==v&&state[j]!==0&&!(v===0&&state[j]===-1))

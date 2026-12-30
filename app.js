@@ -643,6 +643,16 @@ function actionFooter(){
   footer.innerHTML=`<div class="home-footer-inner"><span class="home-footer-date">${date}</span>${b('<span aria-hidden="true">⚄</span> おまかせ','random','random-play')}${b('設定','home-settings','home-data-reset','aria-label="設定"')}</div>`;
   return;
  }
+ if(useClearBar()){
+  const title=game.k==='nono'&&!game.large?safe(game.p.displayTitle||game.p.title):'';
+  const note=game.largeJustUnlocked?'大作モード開放！':game.unlockNew===10&&['cross','nono'].includes(game.k)?
+   ((game.k==='nono'?largeReady():crossReady())?'難易度10・大作開放！':'難易度10開放！ 10回クリアで大作へ'):
+   game.unlockNew?'難易度 '+game.unlockNew+' 開放！':'';
+  footer.innerHTML=`<div class="clear-bar">${b('ホームへ','home','bar-home')}
+   <div role="status"><strong>クリア！</strong>${title?'<span class="art-title">'+title+'</span>':''}${note?'<small>'+note+'</small>':''}</div>
+   ${b(game.large?'区画選択へ':'次の問題へ','next','bar-next')}</div>`;
+  return;
+ }
  const locked=!!game.s.finished||!!game.themePicking,preparing=!game.p;
  const hintControl=game.k==='sudoku'?iconBtn('hint','hint','ヒントはありません',{disabled:true}):
   iconBtn('hint','hint','ヒントを使う',{disabled:locked||preparing||(game.k!=='cross'&&game.k!=='nankuro'&&game.k!=='wordsearch'&&!game.p?.kanji&&game.s.hintsUsed>=hintLimit(game.l)),count:Math.max(0,hintLimit(game.l)-game.s.hintsUsed)});
@@ -721,7 +731,7 @@ function nonoBoard(){
  <button type="button" class="ink-option ${game.ink===2?'is-active':''}" data-a="ink:2" aria-label="バツ" aria-pressed="${game.ink===2}"><span class="x-icon">×</span></button></div>`;
  const extra=game.large?'<div class="large-tile-heading"><strong>'+safe(workDone(game.work)?LargeWorks[game.work].title:'作品 '+(game.work+1))+'</strong><span>区画 '+(game.tile+1)+' / '+LargeWorks[game.work].puzzles.length+'</span></div>':'';
  const controls=game.large?'<div class="large-play-controls">'+b('‹ 区画選択へ','tiles','large-back')+switcher+'</div>':switcher;
- return `<div class="nonogram-area ${review?'review-mode':''} ${dense?'dense-nono':''} ${game.large?'large-puzzle':''}" style="${layoutVars}">${extra}<div class="nono-board-panel"><div class="nono-scroll">${grid}</div></div>${controls}</div>`;
+ return `<div class="nonogram-area ${review?(useClearBar()?'test-cleared':'review-mode'):''} ${dense?'dense-nono':''} ${game.large?'large-puzzle':''}" style="${layoutVars}">${extra}<div class="nono-board-panel"><div class="nono-scroll">${grid}</div></div>${controls}</div>`;
 }
 // Fixed ten-column Japanese syllabary, read vertically, with optional extra characters.
 const gojuon=[
@@ -881,7 +891,11 @@ function linkHint(){
  game.s.hintsUsed++;game.linkSelected=null;savedMove(before,snapshot());activity(before.data===null);
  if(finishCheck())return;persist();render();
 }
+function useClearBar(){
+ return game?.p&&!game.themePicking&&game.s.finished==='solved'&&(!game.large||game.showResult)&&squareTestEnabled();
+}
 function resultPanel(){
+ if(useClearBar())return '';
  const s=game.s;if(!s.finished||(game.large&&!game.showResult))return '';
  const win=s.finished==='solved',k=game.k;
  const alert=win&&game.unlockNew?`<div class="unlock-line">✦ 難易度 ${game.unlockNew} が開放されました</div>`:'';

@@ -14,6 +14,7 @@
 .side{border-top:1px solid #c4d3cd}
 .picture b{font-weight:800;width:1.32em;height:1.32em;display:grid;place-items:center;line-height:1;border-radius:5px}
 .paints,.choices,.chain,.make>div{display:flex;justify-content:center;align-items:center;gap:clamp(4px,1vw,12px)}
+.paints{gap:clamp(9px,2vw,18px);padding-top:4px}
 .paints button{display:flex;align-items:center;justify-content:center;gap:4px;font-size:clamp(15px,2.4vw,23px)}
 .paints i{width:1.1em;height:1.1em;border-radius:50%}
 #tools .chosen{box-shadow:0 0 0 3px #174b40 inset;background:#e7f3e9}
@@ -29,7 +30,7 @@
 .make b{display:block;font-size:min(7.6cqmin,41px);margin-bottom:6cqmin;color:var(--ink)}
 .make .piece{width:min(16cqw,19cqh,90px);font-size:min(9cqmin,46px)}
 @media(max-width:640px){
- #tools .paints button{padding:4px 7px;flex:1}
- .paints{gap:4px}
+ #tools .paints button{padding:4px 3px;flex:1}
+ .paints{gap:clamp(7px,1.8vw,12px)}
  #tools .choices button{min-height:40px}
 }

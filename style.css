@@ -1518,3 +1518,18 @@ body.is-kanji .wp-skeleton-words .wp-word-grid{gap:5px}
 .sample-picker::backdrop{background:#12362c77}
 .sample-picker button{display:block;width:100%;margin-top:12px;padding:15px 6px;font-size:19px;border-radius:12px;background:#e8efe6;font-weight:700}
 .sample-picker .trial-mode{background:#245f4a;color:#fff}
+
+/* Opt-in completion row replaces the action controls without resizing the stage. */
+.test-cleared .ink-switch{visibility:hidden;pointer-events:none}
+.clear-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(5px,1.5vw,14px);height:100%;max-width:780px;margin:auto;text-align:center}
+.clear-bar button{border:1px solid #8da998;border-radius:12px;padding:0 clamp(9px,2vw,21px);background:#fffdfa;font-weight:750;min-height:44px;white-space:nowrap;color:#245742;font-size:clamp(15px,2.35vw,20px)}
+.clear-bar .bar-next{background:#24624c;color:white;border-color:#24624c}
+.clear-bar [role=status]{color:#166147;font-weight:800;font-size:clamp(17px,2.9vw,24px);line-height:1.12;overflow-wrap:anywhere}
+.clear-bar .art-title{color:#a5412e;margin-inline-start:.5em}
+.clear-bar small{display:block;font-size:clamp(12px,1.9vw,16px);color:#73501b;line-height:1.2}
+@media(max-width:560px){
+ .game-footer:has(.clear-bar){padding-inline:6px}
+ .clear-bar .art-title{display:block;font-size:15px;margin:0}
+ .clear-bar:has(small) [role=status]{font-size:15px}
+ .clear-bar:has(small) .art-title{display:inline;font-size:14px}
+}
