@@ -30,9 +30,10 @@ const group=PlayUI.progress[kind]??={}
 const slots=group.slots??={}
 let base=0
 try{base=JSON.parse(localStorage.getItem('trial/puzzle-biyori/v1'))?.gameStats?.[kind]?.clears||0}catch{}
+const slotKey=(m,l)=>(isK&&m!==2?'v3:':'')+m+':'+l
 function save(){
  if(!state)return
- const id=mode+':'+level
+ const id=slotKey(mode,level)
  if(won)delete slots[id]
  else slots[id]={state,undos,redos,hints,ink,active}
  PlayUI.save()
@@ -46,7 +47,7 @@ function start(m,l,reset=false){
  save()
  group.mode=m
  ;(group.levels??={})[m]=l
- const id=m+':'+l
+ const id=slotKey(m,l)
  if(reset)delete slots[id]
  PlayUI.save()
  mode=m;level=l;won=false;undos=[];redos=[];ink=1;active=drag=null
@@ -123,24 +124,87 @@ function kanjiData(){
  q=[holes,builds,routes][mode][i]
  answer=mode===0?q.keys:mode===1?q.map(t=>t[1]).join(''):q.open.map(j=>q.nodes[j]).join('')
  const extras=['日石山土','口木月水','花石青田','土言木月','言中日山'][i]
- bank=mixed(mode===0?q.bank:answer+extras,level*17+mode)
+ bank=mode===0&&level===4?[...q.bank]:mixed(mode===0?q.bank:answer+extras,level*17+mode)
+ let offset=0
+ partsList=mode===1?q.map(([char,parts,shape,meaning,reading])=>({char,shape,meaning,reading,indices:[...parts].map(()=>offset++)})):[]
 }
-function kanji(){
+function holeBoard(field){
+ const cells=new Map()
+ let w=0,h=0
+ const bands=q.bands.map(([x,y,s,v=0])=>{
+  const width=v?1:s.length,height=v?s.length:1
+  w=Math.max(w,x+width);h=Math.max(h,y+height)
+  ;[...s].forEach((c,i)=>{
+   const col=x+(v?0:i),row=y+(v?i:0),id=col+','+row
+   if(cells.has(id))cells.get(id).shared=true
+   else cells.set(id,{col,row,c,split:i&&!/\d/.test(s[i-1])&&!/\d/.test(c)?(v?' split-v':' split-h'):''})
+  })
+  const color=(v?1:0)+(/^\d/.test(s)?2:0)
+  return '<div class="band band-'+color+'" style="grid-area:'+(y+1)+' / '+(x+1)+' / span '+height+' / span '+width+'"></div>'
+ }).join('')
+ const tiles=[...cells.values()].map(({col,row,c,shared,split})=>
+  '<div class="band-cell'+(shared?' shared':split)+'" style="grid-area:'+(row+1)+' / '+(col+1)+'">'+
+  (/\d/.test(c)?field(+c):'<span>'+c+'</span>')+'</div>').join('')
+ return '<div class="k-cross" style="--w:'+w+';--h:'+h+'">'+bands+tiles+'</div>'
+}
+function completedWords(){
+ const points=wordLayouts[level-1],cols=Math.max(...points.map(p=>p[0]))+1,rows=Math.max(...points.map(p=>p[1]))+1
+ const W=cols*230-48,H=rows*152-50
+ const center=i=>[points[i][0]*230+91,points[i][1]*152+51]
+ const joins=new Set(q.words.flat().filter(j=>q.words.filter(w=>w.includes(j)).length>1))
+ const colors=['#9a382e','#24689d','#007658','#8051a0','#a3550e','#245395','#b0305c','#287477']
+ const edges=[],cards=[]
+ q.words.forEach((word,i)=>{
+  const [x,y]=center(i),last=word.at(-1)
+  q.words.forEach((other,j)=>{
+   if(last!==other[0]||i===j)return
+   const [u,v]=center(j),dx=Math.sign(u-x),dy=Math.sign(v-y)
+   edges.push('<path d="M'+(x+dx*91)+' '+(y+dy*51)+' L'+(u-dx*99)+' '+(v-dy*59)+'" stroke="#537567" stroke-width="5" marker-end="url(#word-tip)"/>')
+  })
+  const step=word.length===4?42:word.length===3?51:58
+  const letters=word.map((j,k)=>{
+   const color=joins.has(j)?colors[[...joins].indexOf(j)%colors.length]:'#203c35'
+   const cx=x+step*(k-(word.length-1)/2)
+   return '<text x="'+cx+'" y="'+(y+2)+'" fill="'+color+'" font-size="'+(step-4)+'" data-source="'+j+'">'+q.nodes[j]+'</text>'
+  }).join('')
+  cards.push('<g class="word-card"><rect x="'+(x-87)+'" y="'+(y-47)+'" width="174" height="94" rx="17" fill="#fffef9" stroke="#8fb5a7" stroke-width="3"/>'+letters+'</g>')
+ })
+ return '<svg class="words-finished" viewBox="0 0 '+W+' '+H+'" text-anchor="middle" dominant-baseline="central" font-weight="700"><defs><marker id="word-tip" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#537567"/></marker></defs>'+edges.join('')+cards.join('')+'</svg>'
+}
+function assemble(field,newly){
+ return '<div class="k-build '+(q.length===2?'pair':'')+'">'+partsList.map(({char,meaning,shape,indices},n)=>{
+  const done=settled(indices),flash=done&&newly===n
+  const pieces=indices.map(i=>field(i)).join('')
+  return '<div class="k-item"><div class="k-meaning">'+meaning+'</div><div class="k-form '+shape+(done?' fixed':'')+(flash?' merge':'')+'">'+pieces+(done?'<strong>'+char+'</strong>':'')+'</div></div>'
+ }).join('')+'</div>'
+}
+let partsList=[]
+const settled=ids=>ids.every(i=>state.letters[i]===answer[i])
+function buildStep(j){
+ const n=partsList.findIndex(item=>item.indices.includes(j))
+ const ids=partsList[n].indices,done=settled(ids)
+ if(done){undos=[];redos=[]}
+ const next=partsList.slice(n+1).concat(partsList.slice(0,n)).find(item=>!settled(item.indices))
+ const group=done?next?.indices:ids
+ state.focus=group?.find(i=>!state.letters[i])??group?.find(i=>state.letters[i]!==answer[i])??j
+ message('');kanji(done?n:-1,j);actions()
+}
+function kanji(newly=-1,placed=-1){
  const {letters,focus}=state,full=letters.every(Boolean)
  const correct=full&&letters.join('')===answer
- const field=(i,extra='')=>{
-  const bad=full&&letters[i]!==answer[i]
-  return '<button class="k-field '+extra+(bad?' bad':'')+(!correct&&focus===i?' current':'')+'" style="--i:'+i+'" data-do="slot'+i+'" aria-pressed="'+(focus===i)+'" aria-label="入力欄'+(i+1)+' '+(letters[i]||'空欄')+(bad?' 誤り':'')+'">'+letters[i]+'</button>'
+ const field=i=>{
+  const set=mode===1&&partsList.find(item=>item.indices.includes(i))
+  const fixed=set&&settled(set.indices)
+  const bad=(set?set.indices.every(j=>letters[j]):full)&&letters[i]!==answer[i]
+  const glyph=set&&letters[i]?'<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><text x="50" y="51" dominant-baseline="central" text-anchor="middle" font-size="91" fill="currentColor">'+letters[i]+'</text></svg>':letters[i]
+  return '<button class="k-field'+(bad?' bad':'')+(!fixed&&!correct&&focus===i?' current':'')+(placed===i?' placed':'')+'" style="--i:'+i+'" data-do="slot'+i+'" aria-pressed="'+(focus===i)+'" aria-label="入力欄'+(i+1)+' '+(letters[i]||'空欄')+(bad?' 誤り':'')+'" '+(fixed?'disabled':'')+'>'+glyph+'</button>'
  }
  let content=''
- if(!mode){
-  const w=q.rows[0].length,h=q.rows.length
-  content='<div class="k-cross" style="--w:'+w+';--h:'+h+'">'+q.rows.map(row=>[...row].map(c=>c==='.'?'<i></i>':/\d/.test(c)?field(+c):'<span>'+c+'</span>').join('')).join('')+'</div>'
- }else if(mode===1){
-  let j=0
-  content='<div class="k-build '+(q.length===2?'pair':'')+'">'+q.map(([char,parts,shape,meaning],n)=>
-   '<div class="k-item" style="--order:'+n+'"><div class="k-meaning">'+meaning+'</div><div class="k-form '+shape+'">'+[...parts].map(()=>field(j++)).join('')+(correct?'<strong>'+char+'</strong>':'')+'</div></div>').join('')+'</div>'
- }else{
+ const oldNodes=mode===2&&correct?[...document.querySelectorAll('.k-node')].map(e=>e.getBoundingClientRect()):[]
+ if(!mode)content=holeBoard(field)
+ else if(mode===1)content=assemble(field,newly)
+ else if(correct)content=completedWords()
+ else{
   const w=Math.max(...q.xy.map(v=>v[0])),h=Math.max(...q.xy.map(v=>v[1]))
   const pos=j=>q.xy[j].map(v=>v*150+56)
   const edges=q.words.map(word=>word.slice(1).map((b,i)=>{
@@ -157,19 +221,25 @@ function kanji(){
  $('.stage').innerHTML='<div class="k-board'+(correct?' complete':'')+'">'+content+'</div>'
  const cols=Math.ceil(bank.length/Math.ceil(bank.length/8))
  $('#tools').innerHTML='<div class="k-bank" style="--cols:'+cols+'">'+bank.map(c=>button(c,'pick'+c,mode!==1&&letters.includes(c)?'taken':'')).join('')+'</div>'
- if(correct){
-  if(mode===1){
-   for(const field of document.querySelectorAll('.k-form .k-field')){
-    const box=field.getBoundingClientRect(),form=field.parentElement.getBoundingClientRect()
-    field.style.setProperty('--dx',(form.x+form.width/2-box.x-box.width/2)+'px')
-    field.style.setProperty('--dy',(form.y+form.height/2-box.y-box.height/2)+'px')
-   }
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  for(const field of document.querySelectorAll('.merge .k-field')){
+   const box=field.getBoundingClientRect(),form=field.parentElement.getBoundingClientRect()
+   field.style.setProperty('--dx',(form.x+form.width/2-box.x-box.width/2)+'px')
+   field.style.setProperty('--dy',(form.y+form.height/2-box.y-box.height/2)+'px')
   }
-  finish()
+  for(const el of document.querySelectorAll('.words-finished text')){
+   const from=oldNodes[el.dataset.source],to=el.getBoundingClientRect()
+   if(!from)continue
+   const dx=from.x+from.width/2-to.x-to.width/2,dy=from.y+from.height/2-to.y-to.height/2
+   const scale=el.getScreenCTM().a
+   el.animate([{transform:'translate('+dx/scale+'px,'+dy/scale+'px)'},{transform:'translate(0,0)'}],{duration:780,easing:'ease-in-out',fill:'both'})
+  }
  }
- else if(full)message('赤い文字を見直しましょう','alert')
+ if(correct)finish()
+ else if(full&&mode!==1)message('赤い文字を見直しましょう','alert')
 }
 function selectField(i){
+ if(mode===1&&partsList.some(t=>t.indices.includes(i)&&settled(t.indices)))return
  if(i===state.focus&&state.letters[i]){
   remember();state.letters[i]=''
  }else if(mode!==1&&state.letters[i]&&state.letters[state.focus]&&state.swapping){
@@ -185,6 +255,7 @@ function choose(c){
  const {letters,focus}=state
  if(!bank.includes(c)||mode!==1&&letters.includes(c))return
  remember();letters[focus]=c;state.swapping=false
+ if(mode===1)return buildStep(focus)
  const order=range(letters.length).map(i=>(focus+1+i)%letters.length)
  state.focus=order.find(i=>!letters[i])??order.find(i=>letters[i]!==answer[i])??focus
  message('');kanji();actions()
@@ -194,33 +265,26 @@ function kanjiHint(){
  let j=state.focus
  if(letters[j]===answer[j])j=letters.findIndex((c,i)=>c!==answer[i])
  if(j<0)return
- let label,reading,first=j,end=j+1
- if(mode===1){
-  first=0
-  for(const [,parts,,r] of q){
-   end=first+parts.length
-   if(j<end){reading=r;break}
-   first=end
-  }
-  label='読みは「'+reading+'」です'
- }else label=mode===2?q.clues[j]:q.tips[j]
- const step=state.steps[first]||0
  state.focus=j;state.swapping=false
- if(!step||mode===2&&step===1){
-  state.steps[first]=step+1;kanji()
-  message(step?'読みは「'+q.read.split(' ')[j]+'」です':label,'tip');return
+ const step=state.steps[j]||0
+ if(!step){
+  state.steps[j]=1;kanji()
+  const clue=mode===0?q.tips[j]:mode===2?q.clues[j]:'読みは「'+partsList.find(t=>t.indices.includes(j)).reading+'」です'
+  message(clue,'tip');return
  }
+ if(mode!==0&&step===1){
+  state.steps[j]=2;kanji()
+  if(mode===1){
+   $('[data-do="pick'+answer[j]+'"]').classList.add('suggested')
+   message('光っている部品を入れてみましょう','tip')
+  }else message('読みは「'+q.read.split(' ')[j]+'」です','tip')
+  return
+ }
+ if(mode===1){hints--;choose(answer[j]);return}
  remember()
- if(mode===1&&step===1){
-  letters[j]=answer[j];state.steps[first]=2
- }else{
-  if(mode!==1){
-   const old=letters.indexOf(answer[j])
-   if(old>=0)letters[old]=letters[j]
-  }
-  for(let i=first;i<end;i++)letters[i]=answer[i]
-  hints--
- }
+ const old=letters.indexOf(answer[j])
+ if(old>=0)letters[old]=letters[j]
+ letters[j]=answer[j];hints--
  state.focus=letters.findIndex(c=>!c)
  if(state.focus<0)state.focus=Math.max(0,letters.findIndex((c,i)=>c!==answer[i]))
  message('');kanji();actions()

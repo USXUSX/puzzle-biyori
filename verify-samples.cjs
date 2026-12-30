@@ -10,14 +10,30 @@ for(const [k,{paths,via=[],portal=[],bridge,walls=[]}] of links.entries()){
   if(y===bridge)assert.equal(y-x,a[i+1]-y)
  }
 }
-const {holes,builds,routes}=require('./square-test/kanji-boards.js')
+const {holes,builds,routes,wordLayouts}=require('./square-test/kanji-boards.js')
 for(const [i,h] of holes.entries()){
- assert(h.rows.every(r=>r.length===h.rows[0].length))
- assert.equal(h.rows.join('').replace(/[^0-9]/g,''),[...h.keys].map((_,j)=>j).join(''))
+ const cells=new Map(),inputs=new Map()
+ for(const [x,y,word,v] of h.bands){
+  assert(word.length>=2&&word.length<=4)
+  ;[...word].forEach((c,j)=>{
+   const id=[x+(v?0:j),y+(v?j:0)].join(',')
+   if(cells.has(id))assert.equal(cells.get(id),c)
+   cells.set(id,c)
+   if(/\d/.test(c)){
+    if(inputs.has(c))assert.equal(inputs.get(c),id)
+    inputs.set(c,id)
+   }
+  })
+ }
+ assert.deepEqual([...inputs.keys()].sort(),[...h.keys].map((_,j)=>String(j)))
  assert.equal(new Set(h.bank).size,[6,8,9,12,16][i])
  assert([...h.keys].every(c=>h.bank.includes(c)))
- assert.equal(builds[i].length,h.keys.length)
- const r=routes[i]
+ assert.equal(builds[i].length,[2,2,3,4,4][i])
+ const r=routes[i],points=wordLayouts[i]
+ assert.equal(new Set(points.map(String)).size,r.words.length)
+ r.words.forEach((a,j)=>r.words.forEach((b,k)=>{
+  if(a.at(-1)===b[0])assert.equal(Math.abs(points[j][0]-points[k][0])+Math.abs(points[j][1]-points[k][1]),1)
+ }))
  assert.equal(r.xy.length,r.nodes.length)
  assert.equal(r.open.length,r.clues.length)
  assert.equal(r.open.length,r.read.split(' ').length)

@@ -1571,8 +1571,8 @@ body:has(.clear-bar) :is(.sudoku-board,.nono-grid,.cross-board,.nk-board,.link-b
 .trial body .trial-head .level-choice{width:var(--tap);height:var(--tap);font-size:clamp(17px,2.35vw,22px);border-radius:10px;padding:0}
 .trial .trial-controls .cross-theme-slot{align-self:center;min-height:0}
 .trial .medal{display:none}
-.trial body:has(.clear-bar) .medal{position:absolute;top:calc(100% + 6px);right:1%;display:grid;place-items:center;width:clamp(70px,11.5vw,111px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 23%,#fffad1,#ffe184 58%,#e9a533);border:3px solid #b67a0f;box-shadow:inset 0 0 0 3px #fff3b4,0 3px 7px #78441638;color:#70380c;font-size:clamp(14px,2.2vw,22px);font-weight:900;letter-spacing:-.08em;pointer-events:none;animation:award .48s ease-out both}
-@keyframes award{0%{opacity:0;transform:scale(.5)}68%{opacity:1;transform:scale(1.14)}100%{transform:scale(1)}}
+.trial body:has(.clear-bar) .medal{position:absolute;top:calc(100% + 6px);right:1%;display:block;width:clamp(76px,12vw,112px);aspect-ratio:1;background:url("clear-stamp.svg") center/contain no-repeat;font-size:0;pointer-events:none;transform:rotate(-12deg);animation:award .4s ease-out both}
+@keyframes award{0%{opacity:0;transform:rotate(-18deg) scale(1.6)}58%{opacity:1;transform:rotate(-12deg) scale(.91)}100%{transform:rotate(-12deg) scale(1)}}
 .trial .clear-bar strong{display:none}
 .trial .clear-bar .art-title{font-size:clamp(17px,2.8vw,24px);margin:0}
 .trial body:has(.clear-bar) :is(.sudoku-board,.nono-grid,.nk-board,.cross-board,.wordplay-grid) button:disabled{opacity:1}
