@@ -4,9 +4,11 @@
 const {createHash}=require('node:crypto');
 const {readFileSync,writeFileSync}=require('node:fs');
 const files=['app.js','style.css','puzzles.js','sudoku-bank.js','store.js','large-bank.js','wordplay-bank.js','wordplay.js','kanji-cross.js','kanji-nankuro.js','kanji-wordplay.js','kanji.js'];
-const preview=['square-test/boards.js','square-test/square.css','square-test/square.js'];
-const previewPath='square-test/index.html';
+const preview=['square-test/boards.js','square-test/square.css','square-test/square.js','square-test/samples.js','square-test/samples.css','square-test/examples.js'];
+const previews=['square-test/index.html','square-test/samples.html'].map(previewPath=>{
 const previewHTML=readFileSync(previewPath,'utf8').replace(/\?v=[a-f0-9]{12}/g,'');
+return {previewPath,previewHTML};
+});
 const htmlPath='index.html';
 const current=readFileSync(htmlPath,'utf8');
 const cleaned=current
@@ -14,7 +16,7 @@ const cleaned=current
  .replace(/\?v=[a-f0-9]{12}/g,'');
 const h=createHash('sha256');
 for(const file of [...files,...preview])h.update(file).update(readFileSync(file));
-h.update(cleaned).update(previewHTML);
+h.update(cleaned);for(const {previewHTML} of previews)h.update(previewHTML);
 const hash=h.digest('hex').slice(0,12);
 let html=current;
 const meta='<meta name="app-version" content="'+hash+'">';
@@ -30,7 +32,7 @@ for(const file of files){
  const re=new RegExp('(href|src)="'+escaped+'(?:\\?v=[^"]*)?"','g');
  html=html.replace(re,(_match,attr)=>attr+'="'+file+'?v='+hash+'"');
 }
-writeFileSync(previewPath,previewHTML.replace(/(href|src)="([^"]+\.(?:js|css))"/g,(_,attr,file)=>attr+'="'+file+'?v='+hash+'"'));
+for(const {previewPath,previewHTML} of previews)writeFileSync(previewPath,previewHTML.replace(/(href|src)="([^"]+\.(?:js|css))"/g,(_,attr,file)=>attr+'="'+file+'?v='+hash+'"'));
 writeFileSync(htmlPath,html);
 writeFileSync('version.json',JSON.stringify({version:hash})+'\n');
 process.stdout.write('Release version '+hash+'\n');

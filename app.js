@@ -600,17 +600,22 @@ function squareTestCard(){
  if(!squareTestEnabled())return '';
  return '<button type="button" class="game-card square-test" data-a="square-test" aria-label="四角わけ テスト"><span class="card-art"><svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" fill="#fffdf5"/><path d="M28 6V94M50 6V94M72 6V94M6 28H94M6 50H94M6 72H94" stroke="#94b8ac"/><path d="M6 6H94V94H6ZM28 6V72M72 6V72M28 50H72M6 72H94" stroke="currentColor" stroke-width="3" fill="none"/><g font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold"><text x="17" y="46">3</text><text x="39" y="24">4</text><text x="83" y="68">3</text><text x="61" y="68">2</text><text x="61" y="90">4</text></g></svg><span class="card-new">テスト</span></span><span class="card-content"><span class="card-label">四角わけ</span><span class="card-foot"><span class="clear-score">見本 12問</span><span class="card-arrow" aria-hidden="true">→</span></span></span></button>';
 }
+function kanjiTestCard(){
+ if(!squareTestEnabled())return '';
+ return b('<span class="card-art"><span class="kmark">花</span><span class="card-new">テスト</span></span><span class="card-content"><span class="card-label">漢字パズル</span><span class="card-foot"><span class="clear-score">見本 3種類</span><span class="card-arrow">→</span></span></span>','sample:kanji','game-card kanji-test');
+}
 function overview(){
  return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).filter(p=>p.id!=='wordsearch').map(p=>{
+ const trial=squareTestEnabled()&&({nono:'カラー',link:'しかけ'})[p.id];
  const waiting=!homeHasQuestions(p.id);
  const added=!waiting&&cardStock(p.id)>state.stockSeen[p.id];
  const notice=waiting?'問題待ち':added?'追加あり':'';
- return `<button type="button" class="game-card ${p.theme}" data-a="open:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回${notice?' '+notice:''}">
- <span class="card-art">${bigIcon(p.id)}${p.newBadge?'<span class="card-new">New!</span>':''}${notice?'<span class="'+(added?'card-added':'card-wait')+(p.newBadge?' with-new':'')+'">'+notice+'</span>':''}</span>
+ return `<button type="button" class="game-card ${p.theme}" data-a="${trial?'sample':'open'}:${p.id}" aria-label="${p.name} クリア${clears(p.id)}回${notice?' '+notice:''}">
+ <span class="card-art">${bigIcon(p.id)}${trial?'<span class="trial-tag">'+trial+' 体験</span>':''}${p.newBadge?'<span class="card-new">New!</span>':''}${notice?'<span class="'+(added?'card-added':'card-wait')+(p.newBadge?' with-new':'')+'">'+notice+'</span>':''}</span>
  <span class="card-content"><span class="card-label">${p.name}</span>
  <span class="card-foot"><span class="clear-score">クリア <strong>${clears(p.id)}</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span>
  </span></button>`;
- }).join('')}${squareTestCard()}</section>`;
+ }).join('')}${squareTestCard()}${kanjiTestCard()}</section>`;
 }
 function headerInfo(){
  const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),large=!!game.large,crossLarge=!!game.crossLarge,ext=(k==='nono'||k==='cross')&&levelNow===10,modeReady=ext&&(k==='cross'?crossReady():largeReady()),modeDone=ext?(k==='cross'?crossState().challengeDone:largeState().challengeDone):0,states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
@@ -931,7 +936,7 @@ function updateModal(){
   heading='設定';
   const code=recordCode(),on=state.dailyRecordConsent===true&&!!code;
   content='<p>プレイ記録の自動送信：<strong>'+(on?'有効':code?'停止中':'未登録')+'</strong></p>';
-  buttons=(code?b(on?'自動送信を停止':'自動送信を有効にする',on?'record-daily-no':'record-daily-settings','modal-option secondary-option'):'')+b(code?'登録コードを変更':'登録コードを登録','record-code-open','modal-option')+b('テストモード（四角わけ）を'+(squareTestEnabled()?'オフ':'オン')+'にする','record-square-toggle','modal-option')+b('データ初期化','data-reset','modal-option secondary-option')+b('閉じる','record-close','modal-cancel');
+  buttons=(code?b(on?'自動送信を停止':'自動送信を有効にする',on?'record-daily-no':'record-daily-settings','modal-option secondary-option'):'')+b(code?'登録コードを変更':'登録コードを登録','record-code-open','modal-option')+b('テストモードを'+(squareTestEnabled()?'オフ':'オン')+'にする','record-square-toggle','modal-option')+b('データ初期化','data-reset','modal-option secondary-option')+b('閉じる','record-close','modal-cancel');
  }
  return `<div class="modal-backdrop" role="presentation"><section class="modal-sheet data-reset-modal" role="dialog" aria-modal="true" aria-labelledby="record-title"><h2 id="record-title">${heading}</h2>${content}<div class="modal-options">${buttons}</div></section></div>`;
 }
@@ -1046,6 +1051,17 @@ function action(action){
   if(name==='cross-answer-yes'){const word=modal.word;modal=null;revealCrossAnswer(word);}
   else if(name==='cross-answer-no'||name==='cancel'){modal=null;render();}
   return;
+ }
+ if(view==='home'&&!modal&&name==='sample'&&squareTestEnabled()){
+  const launch=()=>window.location.assign('square-test/samples.html?v='+APP_VERSION+'#'+arg);
+  if(arg==='kanji'){launch();return;}
+  const dialog=document.createElement('dialog');
+  dialog.className='sample-picker';
+  dialog.innerHTML='<h2>'+catalog[arg].name+'</h2><button>いつもの問題</button><button class="trial-mode">'+(arg==='link'?'しかけ':'カラー')+'（テスト）</button><button>閉じる</button>';
+  const [normal,test,close]=dialog.querySelectorAll('button');
+  normal.onclick=()=>{dialog.close();action('open:'+arg)};
+  test.onclick=launch;close.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);dialog.showModal();return;
  }
  if(view==='home'&&!modal&&name==='square-test'&&squareTestEnabled()){
   window.location.assign('square-test/index.html?v='+APP_VERSION);return;

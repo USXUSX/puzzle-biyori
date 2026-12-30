@@ -1510,3 +1510,11 @@ body.is-kanji .wp-skeleton-words .wp-word-grid{gap:5px}
  body[data-theme="home"] .cards:has(.square-test) .card-label{font-size:min(3.2vw,18px)}
  body[data-theme="home"] .cards:has(.square-test) .card-content{padding:6px;gap:4px}
 }
+.kanji-test{grid-column:3}
+.kanji-test .card-art{background:linear-gradient(140deg,#f9edcf,#f3d9a9);color:#90552a}
+.kmark{font:700 min(8vw,9vh,80px) serif;border:2px solid;padding:3px 10px;border-radius:8px}
+.trial-tag{position:absolute;left:4px;bottom:4px;padding:3px 6px;border-radius:7px;background:#205946;color:#fff;font-size:clamp(11px,1.7vw,15px);font-weight:700}
+.sample-picker{padding:22px;border:0;border-radius:20px;background:#fffdf8;width:min(92vw,380px);text-align:center;color:#234536}
+.sample-picker::backdrop{background:#12362c77}
+.sample-picker button{display:block;width:100%;margin-top:12px;padding:15px 6px;font-size:19px;border-radius:12px;background:#e8efe6;font-weight:700}
+.sample-picker .trial-mode{background:#245f4a;color:#fff}
