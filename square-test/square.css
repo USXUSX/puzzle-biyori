@@ -18,7 +18,6 @@ body[data-theme=square] .app-head{min-height:68px;padding-block:8px}
 .lv button.empty{border-style:dashed;color:#838b81;background:#f7f8f2}
 .lv button.empty.active{color:white;background:#59776b}
 #rule{text-align:center;font-weight:650;line-height:1.5;font-size:clamp(16px,2.45vw,22px);color:#284a41}
-#rule small{display:block;font-weight:500;color:#495e57;font-size:.85em}
 .stage{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
 #board{width:min(100cqw,100cqh,740px);aspect-ratio:1;position:relative;background:#fffefa;box-shadow:0 4px 14px #264c3b12;border:clamp(2px,.35vw,4px) solid #53796e;border-radius:8px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;container-type:inline-size;-webkit-tap-highlight-color:transparent}
 .cell,.box,.clue{position:absolute;width:var(--unit);height:var(--unit);pointer-events:none}
