@@ -62,8 +62,11 @@ function paint(){
  controls()
  msg('なぞって囲む　タップで消す')
  if(won()){
- save();$('#mast small b').textContent=cleared();msg('クリア！　お見事です。','done')
- const b=document.createElement('button');b.textContent=initial||lv===4?'ホームへ':'次の見本';b.onclick=initial||lv===4?goHome:()=>openGame(mode,lv+1);$('#guide').append(b)
+ save();$('#mast small b').textContent=cleared();msg('')
+ const last=initial||lv===4
+ footer.innerHTML='<div class="clear-bar"><button class="bar-home">ホームへ</button><div role="status"><strong>クリア！</strong></div><button class="bar-next">'+(last?'もう一度':'次の見本')+'</button></div>'
+ $('.bar-home').onclick=goHome
+ $('.bar-next').onclick=()=>{if(last)delete cache[mode+':'+lv];openGame(mode,last?lv:lv+1,last)}
  }
  else if(boxes.length===p.clues.length)msg('まだ空きマスがあります。囲みを見直しましょう。','alert')
 }

@@ -22,6 +22,7 @@ function variants(line){
  place(0,'');return out
 }
 for(const [name,grid] of pictures){
+ assert([grid[0],grid.at(-1),... [0,-1].map(i=>grid.map(r=>r.at(i)).join(""))].every(line=>/[1-4]/.test(line)),name)
  const cols=[...grid[0]].map((_,i)=>variants(grid.map(row=>row[i]).join('')))
  const rows=grid.map(variants)
  function solve(y,cs){
