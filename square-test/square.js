@@ -36,7 +36,7 @@ function openGame(m,l,skip=false){
  $('.lv').onclick=e=>{const k=+e.target.closest('button')?.dataset.level;if(k)initial&&k>1?ask('難易度 '+k,'通常を累計'+(k*(k-1)*5)+'回クリアすると解放されます。'):openGame(m,k)}
  $('.modes').onclick=e=>{const i=+e.target.closest('button')?.dataset.mode;if(Number.isInteger(i))initial&&i?ask(modes[i],'通常の難易度'+(i+3)+'に到達すると解放されます。',[['見本を試す',()=>{initial=false;openGame(i,1)}]]):openGame(i,i===m?lv:1)}
  if(!p){$('.stage').innerHTML='<h2>問題作成中</h2>';controls();return}
- $('#rule').innerHTML=['数字と同じマス数で囲みます',symbol('↕')+' 縦長　'+symbol('↔')+' 横長　□ 正方形','周りの長さを数字に合わせます'][m]
+ $('#rule').innerHTML=['数字と同じマス数で囲みます',symbol('↕')+' 縦長の長方形　'+symbol('↔')+' 横長の長方形　□ 正方形','周りの長さを数字に合わせます'][m]
  $('.stage').innerHTML='<div id="board" aria-label="'+n+'かける'+n+'の盤面"></div>'
  const board=$('#board');board.style.setProperty('--n',n);board.style.setProperty('--unit',100/n+'%')
  board.onpointerdown=down;board.onpointermove=move;board.onpointerup=up;board.onpointercancel=()=>{hand=anchor=null;paint()};board.oncontextmenu=e=>e.preventDefault()
