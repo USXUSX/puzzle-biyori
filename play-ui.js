@@ -25,11 +25,18 @@ const PlayUI=(()=>{
    const n=i+1;
    return '<button class="level-choice'+(level===n?' active':'')+(n>available?' exhausted':'')+'" data-level="'+n+'" data-do="lv'+n+'" aria-label="難易度'+n+'" aria-pressed="'+(level===n)+'">'+n+(n>available?'<span class="level-empty-mark">−</span>':'')+'</button>'
   }).join('')
-  return '<section class="game-mast nono-extended play-mast"><div class="mast-identity"><div class="game-heading"><div class="game-name"><span class="game-category">'+category+'</span><h1>'+name+'</h1></div><div class="achievement"><strong>クリア <b>'+total+'</b> 回</strong><span>全難易度 開放済み</span></div></div></div>'+tabs+
-   '<div class="levels-panel'+(count>5?' two-level-rows':'')+'"><div class="difficulty-caption">難易度</div><div class="level-choices">'+levels+'</div></div></section>'
+  return heading(name,total,tabs,'<div class="level-choices" role="group" aria-label="難易度">'+levels+'</div>',level<=available?1:0)
+ }
+ function heading(name,total,tabs,choices,remaining){
+  return '<section class="trial-head"><div class="trial-summary"><h1>'+name+'</h1><div class="achievement">クリア <b>'+total+'</b> 回　残り <span class="stock">'+remaining+'</span> 問</div></div>'+
+   '<div class="trial-controls">'+(tabs||'<div></div>')+choices+'</div><span class="medal" role="status">クリア！</span></section>'
+ }
+ function explain(kind,mode,l){
+  return l===1&&Object.entries(progress[kind]?.done||{}).reduce((n,[id,c])=>n+(id.startsWith(mode+':')?c:0),0)<10
  }
  // Recheck after foregrounding, when the first viewport size can still be transient.
  if(enabled){
+  document.documentElement.classList.add('trial')
   let raf,later,settled;
   function measure(){
    if(document.hidden)return;
@@ -47,5 +54,5 @@ const PlayUI=(()=>{
   document.addEventListener('visibilitychange',refresh);
   refresh()
  }
- return {enabled,flag,progress,save,score,complete,modes,mast}
+ return {enabled,flag,progress,save,score,complete,modes,mast,heading,explain}
 })();

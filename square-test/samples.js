@@ -18,22 +18,23 @@ function ask(title,text,options=[]){
  popup.showModal()
 }
 const kind=location.hash.slice(1),isK=kind==='kanji',isL=kind==='link'
+if(!isK)document.body.style.setProperty('--game-accent',isL?'#816493':'#a95457')
 const title=isK?'漢字パズル':isL?'ナンバーリンク':'イラストロジック'
 const types=isK?['漢字穴埋め','漢字組み立て','熟語しりとり']:[isL?'しかけ':'カラー']
 const colors=['#fafaf6','#bc3142','#167558','#2359af','#ecad23','#763db2']
 const range=n=>Array.from({length:n},(_,i)=>i),count=isL?7:5
 const button=(s,act,cls='')=>'<button class="'+cls+'" data-do="'+act+'">'+s+'</button>'
 const mixed=(str,seed)=>[...new Set(str)].sort((a,b)=>Math.sin(a.charCodeAt(0)*seed)-Math.sin(b.charCodeAt(0)*seed))
-let mode=0,level=1,q,state,undos,redos,hints,phase,won,ink,active,drag,answer,bank
+let mode=0,level=1,q,state,undos,redos,hints,won,ink,active,drag,answer,bank
 const group=PlayUI.progress[kind]??={}
 const slots=group.slots??={}
 let base=0
 try{base=JSON.parse(localStorage.getItem('trial/puzzle-biyori/v1'))?.gameStats?.[kind]?.clears||0}catch{}
 function save(){
- if(!state||isK&&level===5)return
+ if(!state)return
  const id=mode+':'+level
  if(won)delete slots[id]
- else slots[id]={state,undos,redos,hints,phase,ink,active}
+ else slots[id]={state,undos,redos,hints,ink,active}
  PlayUI.save()
 }
 window.addEventListener('pagehide',save)
@@ -48,35 +49,41 @@ function start(m,l,reset=false){
  const id=m+':'+l
  if(reset)delete slots[id]
  PlayUI.save()
- mode=m;level=l;won=false;undos=[];redos=[];phase=0;ink=1;active=drag=null
+ mode=m;level=l;won=false;undos=[];redos=[];ink=1;active=drag=null
  q=isK?null:isL?links[l-1]:pictures[l-1]
  hints=isL?q.paths.length-1:isK?3+Math.floor((l-1)/2):2+l
- state=isK?{step:0,parts:[],chain:''}:isL?q.paths.map(()=>[]):Array(q[1].join('').length).fill(0)
- if(slots[id])({state,undos,redos,hints,phase,ink,active}=slots[id])
+ if(isK){
+  kanjiData()
+  if(!slots[id]?.state?.letters)delete slots[id]
+ }
+ state=isK?{letters:Array(answer.length).fill(''),focus:0,steps:{}}:isL?q.paths.map(()=>[]):Array(q[1].join('').length).fill(0)
+ if(slots[id])({state,undos,redos,hints,ink,active}=slots[id])
  const tabs=isK?PlayUI.modes(types,m,types.map((_,i)=>'data-do="mode'+i+'"')):
   isL?PlayUI.modes(['通常','しかけ'],1,['data-do="normal"','data-do="current"']):
   PlayUI.modes(['通常','大作','カラー'],2,['data-do="normal"','data-do="large"','data-do="current"'])
- main.innerHTML=PlayUI.mast(title,isK?'ことば':isL?'線をつなぐ':'絵をつくる',base+PlayUI.score(kind),tabs,count,l,isK?4:count)+
+ main.innerHTML=PlayUI.mast(title,isK?'ことば':isL?'線をつなぐ':'絵をつくる',base+PlayUI.score(kind),tabs,count,l,count)+
   '<div id="rule"></div><div class="stage"></div><div id="tools"></div><div id="guide" role="status"></div>'
- if(isK&&l===5){$('.stage').innerHTML='<h2>この難易度の問題は作成中です</h2>';footer.innerHTML='<div class="bottom-actions"><button class="icon-btn" data-do="home" aria-label="ホーム">'+svg('home',32)+'</button></div>';return}
- if(isK)kanji()
+ if(isK){
+  if(PlayUI.explain(kind,m,l))$('#rule').textContent=['縦と横に熟語を作ります','同じ部品を何度でも使えます','矢印に沿って熟語をつなぎます'][m]
+  kanji()
+ }
  else if(isL)link()
  else paint()
  actions()
 }
 function actions(){
  if(won){
-  const last=level===(isK?4:count)
+  const last=level===count
   const name=!isK&&!isL?'<span class="art-title">'+q[0]+'</span>':''
   footer.innerHTML='<div class="clear-bar">'+'<button class="bar-home" data-do="home" aria-label="ホーム">'+svg('home',32)+'</button>'+'<div role="status"><strong>クリア！</strong>'+name+'</div>'+button(last?'もう一度':'次の問題へ',last?'again':'next','bar-next')+'</div>'
   return
  }
- footer.innerHTML='<div class="bottom-actions">'+['home','undo','redo','hint','reset'].map((k,i)=>'<button class="icon-btn" data-do="'+k+'" aria-label="'+['ホーム','戻す','進む','ヒント','やり直す'][i]+'" '+([false,won||!undos.length,won||!redos.length,won||!hints||(isK&&mode!==2&&state.parts.join('')===answer),false][i]?'disabled':'')+'>'+svg(k)+(i===3?'<span class="count-badge">'+hints+'</span>':'')+'</button>').join('')+'</div>'
+ footer.innerHTML='<div class="bottom-actions">'+['home','undo','redo','hint','reset'].map((k,i)=>'<button class="icon-btn" data-do="'+k+'" aria-label="'+['ホーム','戻す','進む','ヒント','やり直す'][i]+'" '+([false,won||!undos.length,won||!redos.length,won||!hints,false][i]?'disabled':'')+'>'+svg(k)+(i===3?'<span class="count-badge">'+hints+'</span>':'')+'</button>').join('')+'</div>'
 }
 function remember(){undos.push(structuredClone(state));redos=[]}
 function rewind(from,to){
  if(!from.length)return
- to.push(state);state=from.pop();active=drag=null;phase=0;message('')
+ to.push(state);state=from.pop();active=drag=null;message('')
  if(isK)kanji();else if(isL)drawLines();else updatePaint()
  actions()
 }
@@ -84,11 +91,10 @@ function finish(){
  if(won)return
  won=true
  PlayUI.complete(kind,mode+':'+level);save()
+ $('.stock').textContent=0
  $('.achievement b').textContent=base+PlayUI.score(kind)
  message('');actions()
 }
-const info=()=>ask(types[mode],isK?['中央に漢字を入れ、上から下、左から右に二字熟語を作ります。5問でクリアです。','意味に合う漢字を、左から右、上から下の順に組み立てます。同じ部品を何度も使えます。5問でクリアです。','一文字ずつつないで二字熟語を作ります。前の熟語の最後の字が次の熟語の最初の字です。'][mode]:isL?'同じ番号を指で結び、しま模様以外をすべて通ります。線の途中から引き直せます。\n◇ は同じ番号で通過。＋ は縦横に直進して交差。◎ に入ると、もう一つの ◎ へワープします。光った出口から続きを引きます。':'上と左の数字は、その色を続けて塗るマス数です。同色のかたまりの間は1マス以上空けます。違う色は隣り合っても構いません。色を選び、タップまたはなぞって塗ります。')
-$('#preview').onclick=info
 document.addEventListener('click',e=>{
  const key=e.target.closest('[data-do]')?.dataset.do
  if(!key||drag)return
@@ -96,7 +102,7 @@ document.addEventListener('click',e=>{
  if(key==='normal'||key==='large')return location.replace('../#'+(key==='large'?'large':kind))
  if(key==='again')return start(mode,level,true)
  if(key==='next')return start(mode,level+1)
- if(key.startsWith('lv'))return start(mode,+key.slice(2))
+ if(key.startsWith('lv')){if(level!==+key.slice(2))start(mode,+key.slice(2));return}
  if(key.startsWith('mode')){
   const m=+key.slice(4)
   if(m!==mode)start(m,group.levels[m]||1)
@@ -108,57 +114,116 @@ document.addEventListener('click',e=>{
  if(key==='redo')return rewind(redos,undos)
  if(key==='hint'&&hints){if(isK)kanjiHint();else if(isL)lineHint();else paintHint();actions();return}
  if(key.startsWith('pick'))choose(key.slice(4))
- if(key==='advance'){state.step++;state.parts=[];phase=0;undos=[];redos=[];message('');kanji();actions()}
+ if(isK&&key.startsWith('slot'))selectField(+key.slice(4))
  if(key.startsWith('ink')){const pick=+key.slice(3);ink=pick>0&&pick===ink?0:pick;palette()}
 })
-// Kanji questions
+// The shared bank is reusable for components. Whole letters can be moved or swapped.
+function kanjiData(){
+ const i=level-1
+ q=[holes,builds,routes][mode][i]
+ answer=mode===0?q.keys:mode===1?q.map(t=>t[1]).join(''):q.open.map(j=>q.nodes[j]).join('')
+ const extras=['日石山土','口木月水','花石青田','土言木月','言中日山'][i]
+ bank=mixed(mode===0?q.bank:answer+extras,level*17+mode)
+}
 function kanji(){
- const i=(level-1)*5+state.step
- q=mode===2?chains[level-1]:(mode?build:fill)[i]
- const [a]=q
- const stage=$('.stage'),tools=$('#tools')
- $('#rule').textContent=mode===2?'二字熟語をつなぎましょう':(mode?'部品を順に選びましょう':'真ん中に入る漢字は？')+'　'+(state.step+1)+' / 5'
- if(mode===2){
-  const word=a[0]+state.chain
-  answer=a.slice(1)
-  stage.innerHTML='<div class="chain">'+[...a].map((c,j)=>(j?'<em>→</em>':'')+'<span class="piece '+(j===word.length?'target':'')+'">'+(word[j]||'')+'</span>').join('')+'</div>'
-  bank=mixed(answer+'木花海月星山'.slice(0,level),level)
- }else if(!mode){
-  answer=a[0]
-  stage.innerHTML='<div class="cross-kanji">'+['',a[1],'',a[2],state.parts[0]||'？',a[4],'',a[3],''].map((v,j)=>'<span class="'+(v?'piece':'')+(j===4?' target':'')+'">'+v+'</span>').join('')+'</div>'
-  bank=mixed(answer+'山海花火水日木川大小天電中',i+1).filter(c=>c!==answer).slice(0,level+2)
-  bank=mixed(answer+bank.join(''),i+3)
+ const {letters,focus}=state,full=letters.every(Boolean)
+ const correct=full&&letters.join('')===answer
+ const field=(i,extra='')=>{
+  const bad=full&&letters[i]!==answer[i]
+  return '<button class="k-field '+extra+(bad?' bad':'')+(!correct&&focus===i?' current':'')+'" style="--i:'+i+'" data-do="slot'+i+'" aria-pressed="'+(focus===i)+'" aria-label="入力欄'+(i+1)+' '+(letters[i]||'空欄')+(bad?' 誤り':'')+'">'+letters[i]+'</button>'
+ }
+ let content=''
+ if(!mode){
+  const w=q.rows[0].length,h=q.rows.length
+  content='<div class="k-cross" style="--w:'+w+';--h:'+h+'">'+q.rows.map(row=>[...row].map(c=>c==='.'?'<i></i>':/\d/.test(c)?field(+c):'<span>'+c+'</span>').join('')).join('')+'</div>'
+ }else if(mode===1){
+  let j=0
+  content='<div class="k-build '+(q.length===2?'pair':'')+'">'+q.map(([char,parts,shape,meaning],n)=>
+   '<div class="k-item" style="--order:'+n+'"><div class="k-meaning">'+meaning+'</div><div class="k-form '+shape+'">'+[...parts].map(()=>field(j++)).join('')+(correct?'<strong>'+char+'</strong>':'')+'</div></div>').join('')+'</div>'
  }else{
-  answer=a.slice(1)
-  const meanings=['光があり、あかるい','木が並ぶ場所','ひとやすみする','すきになる','大きな石','小さな集落','時計が示すもの','春に咲くもの','男性を表す字','波が寄せる場所','雲がなくなる','言葉を話す','心に浮かべる','耳で音をとらえる','冬に空から降るもの','林より木が多い場所','お店に並ぶ商品','結晶の二文字目','力を合わせる','食べ物を盛るもの']
-  stage.innerHTML='<div class="make"><b>'+(state.parts.join('')===answer?a[0]:meanings[i])+'</b><div>'+[...answer].map((c,j)=>'<span class="piece '+(j===state.parts.length?'target':'')+'">'+(state.parts[j]||'')+'</span>').join('')+'</div></div>'
-  bank=mixed(answer+'日木亻口月火寸心水'.slice(0,level+1),i+2)
+  const w=Math.max(...q.xy.map(v=>v[0])),h=Math.max(...q.xy.map(v=>v[1]))
+  const pos=j=>q.xy[j].map(v=>v*150+56)
+  const edges=q.words.map(word=>word.slice(1).map((b,i)=>{
+   const [x,y]=pos(word[i]),[u,v]=pos(b),dx=Math.sign(u-x),dy=Math.sign(v-y)
+   return '<path d="M'+(x+dx*52)+' '+(y+dy*52)+' L'+(u-dx*56)+' '+(v-dy*56)+'" stroke="#52776b" stroke-width="5" marker-end="url(#tip)"/>'
+  }).join('')).join('')
+  const width=w*150+112,height=h*150+112
+  content='<div class="k-route" style="--w:'+width+';--h:'+height+'"><svg aria-hidden="true" viewBox="0 0 '+width+' '+height+'"><defs><marker id="tip" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#52776b"/></marker></defs>'+edges+'</svg>'+
+   [...q.nodes].map((c,j)=>{
+    const [x,y]=pos(j),i=q.open.indexOf(j),shared=q.words.filter(a=>a.includes(j)).length>1
+    return '<div class="k-node'+(shared?' joint':'')+'" style="left:'+100*x/width+'%;top:'+100*y/height+'%">'+(i<0?'<span>'+c+'</span>':field(i))+'</div>'
+   }).join('')+'</div>'
  }
- tools.innerHTML='<div class="choices">'+bank.map(c=>button(c,'pick'+c)).join('')+'</div>'
- if(mode!==2&&state.parts.join('')===answer){
-  tools.innerHTML=state.step===4?'':button('次の小問','advance','advance')
-  if(state.step===4)finish()
-  else message('正解！','done')
+ $('.stage').innerHTML='<div class="k-board'+(correct?' complete':'')+'">'+content+'</div>'
+ const cols=Math.ceil(bank.length/Math.ceil(bank.length/8))
+ $('#tools').innerHTML='<div class="k-bank" style="--cols:'+cols+'">'+bank.map(c=>button(c,'pick'+c,mode!==1&&letters.includes(c)?'taken':'')).join('')+'</div>'
+ if(correct){
+  if(mode===1){
+   for(const field of document.querySelectorAll('.k-form .k-field')){
+    const box=field.getBoundingClientRect(),form=field.parentElement.getBoundingClientRect()
+    field.style.setProperty('--dx',(form.x+form.width/2-box.x-box.width/2)+'px')
+    field.style.setProperty('--dy',(form.y+form.height/2-box.y-box.height/2)+'px')
+   }
+  }
+  finish()
  }
- if(mode===2&&state.chain===answer){tools.innerHTML='';finish()}
+ else if(full)message('赤い文字を見直しましょう','alert')
+}
+function selectField(i){
+ if(i===state.focus&&state.letters[i]){
+  remember();state.letters[i]=''
+ }else if(mode!==1&&state.letters[i]&&state.letters[state.focus]&&state.swapping){
+  remember()
+  const j=state.focus
+  ;[state.letters[j],state.letters[i]]=[state.letters[i],state.letters[j]]
+  state.swapping=false;state.focus=i;message('');kanji();actions();return
+ }
+ state.focus=i;state.swapping=!!state.letters[i]
+ message('');kanji();actions()
 }
 function choose(c){
- const j=mode===2?state.chain.length:state.parts.length
- if(answer[j]!==c){message('もう一度選んでみましょう','alert');return}
- remember()
- if(mode===2)state.chain+=c
- else state.parts.push(c)
- if(mode!==1)phase=0
+ const {letters,focus}=state
+ if(!bank.includes(c)||mode!==1&&letters.includes(c))return
+ remember();letters[focus]=c;state.swapping=false
+ const order=range(letters.length).map(i=>(focus+1+i)%letters.length)
+ state.focus=order.find(i=>!letters[i])??order.find(i=>letters[i]!==answer[i])??focus
  message('');kanji();actions()
 }
 function kanjiHint(){
- const j=mode===2?state.chain.length:state.parts.length
- if(mode!==2&&j===answer.length)return
- if(!phase){phase=1;message(mode===2?q[2][j]:mode===1?'読みは「'+q[1]+'」です':'上から読む熟語の意味　'+q[1],'tip');return}
- if(mode===2&&phase===1){phase=2;message('次の字の読みは「'+q[1][j]+'」です','tip');return}
- if(mode===1&&phase===1&&j+1<answer.length){phase=2;choose(answer[j]);return}
- hints--
- if(mode===1){remember();state.parts=[...answer];kanji()}else choose(answer[j])
+ const {letters}=state
+ let j=state.focus
+ if(letters[j]===answer[j])j=letters.findIndex((c,i)=>c!==answer[i])
+ if(j<0)return
+ let label,reading,first=j,end=j+1
+ if(mode===1){
+  first=0
+  for(const [,parts,,r] of q){
+   end=first+parts.length
+   if(j<end){reading=r;break}
+   first=end
+  }
+  label='読みは「'+reading+'」です'
+ }else label=mode===2?q.clues[j]:q.tips[j]
+ const step=state.steps[first]||0
+ state.focus=j;state.swapping=false
+ if(!step||mode===2&&step===1){
+  state.steps[first]=step+1;kanji()
+  message(step?'読みは「'+q.read.split(' ')[j]+'」です':label,'tip');return
+ }
+ remember()
+ if(mode===1&&step===1){
+  letters[j]=answer[j];state.steps[first]=2
+ }else{
+  if(mode!==1){
+   const old=letters.indexOf(answer[j])
+   if(old>=0)letters[old]=letters[j]
+  }
+  for(let i=first;i<end;i++)letters[i]=answer[i]
+  hints--
+ }
+ state.focus=letters.findIndex(c=>!c)
+ if(state.focus<0)state.focus=Math.max(0,letters.findIndex((c,i)=>c!==answer[i]))
+ message('');kanji();actions()
 }
 // Colour logic
 function runs(s){
@@ -167,7 +232,7 @@ function runs(s){
 function paint(){
  const grid=q[1],w=grid[0].length,h=grid.length
  answer=[...grid.join('')].map(Number)
- $('#rule').textContent='違う色は続けて塗れます'
+ if(PlayUI.explain(kind,mode,level))$('#rule').textContent='違う色は続けて塗れます'
  $('.stage').innerHTML='<div class="picture '+(level===5?'dense':'')+'" style="--w:'+w+';--h:'+h+'"><span></span>'+range(w).map(x=>'<div class="top">'+runs(grid.map(r=>r[x]).join(''))+'</div>').join('')+grid.map((row,y)=>'<div class="side">'+runs(row)+'</div>'+range(w).map(x=>'<button data-cell="'+(y*w+x)+'" aria-label="'+(y+1)+'行'+(x+1)+'列"></button>').join('')).join('')+'</div>'
  palette();updatePaint()
  const el=$('.picture')
@@ -209,7 +274,7 @@ const end=i=>q.paths.findIndex(a=>a[0]===i||a.at(-1)===i)
 function link(){
  $('#rule').textContent=[q.walls?'障害物':'',q.via?'◇ 通過点':'',q.bridge!=null?'＋ 立体交差':'',q.portal?'◎ ワープ':''].filter(Boolean).join('　')
  $('.stage').innerHTML='<svg class="roads" viewBox="0 0 500 500" aria-label="ナンバーリンクの盤面"></svg>'
- message('同じ番号を結び、すべてのマスを通ります')
+
  const el=$('.roads')
  drawLines()
  const where=e=>{const r=el.getBoundingClientRect(),x=Math.floor((e.clientX-r.x)*5/r.width),y=Math.floor((e.clientY-r.y)*5/r.height);return x<0||x>4||y<0||y>4?-1:y*5+x}

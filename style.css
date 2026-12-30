@@ -1528,40 +1528,79 @@ body.is-kanji .wp-skeleton-words .wp-word-grid{gap:5px}
 }
 
 /* Keep the board geometry and the existing footer when a puzzle ends. */
-body.is-playing .game-mast.play-mast{grid-template-columns:minmax(0,1fr) minmax(190px,30%) auto;gap:10px;align-items:center}
-.play-mast .large-mode{margin:0;align-self:center}
-.play-mast .mode-segment{max-width:340px}
-.play-mast .mode-segment button{min-height:44px;font-size:clamp(15px,2vw,19px)}
-.play-mast .mode-segment button.active{background:#245f57}
-.play-mast [data-mode],.play-mast [data-do^=mode]{white-space:normal}
-@media(max-width:760px){
- body.is-playing .game-mast.play-mast{grid-template-columns:1fr auto;gap:6px;padding-block:2px}
- .play-mast .mast-identity{grid-column:1/-1}
- body.is-playing .play-mast .game-heading{flex-direction:row;align-items:center;justify-content:space-between}
- body.is-playing .play-mast .achievement>span{display:none}
- .play-mast .mode-segment button{font-size:clamp(13px,2.7vw,17px);padding:5px 1px}
- .play-mast .mode-segment:has([data-mode]),.play-mast .mode-segment:has([data-do^=mode]){display:grid;grid-template-columns:repeat(3,1fr)}
-}
-@media(max-width:510px){
- body.is-playing .game-mast.play-mast{grid-template-columns:1fr}
- .play-mast .large-mode .difficulty-caption,.play-mast .game-category{display:none}
- .play-mast .mode-segment{max-width:none}
- .play-mast .mode-segment button{font-size:15px;min-height:39px}
- body.is-playing .play-mast .levels-panel{flex-direction:row;justify-content:center;gap:8px}
- body.is-playing .play-mast .level-choices{display:flex;flex-wrap:wrap;justify-content:center}
-}
 .clear-bar{max-width:530px;grid-template-columns:calc(20% - 2px) minmax(0,1fr) auto;gap:4px}
 .clear-bar .bar-home{display:grid;place-items:center;background:transparent;border:0;color:#315d49;padding:0;height:100%}
 .clear-bar .bar-home svg{stroke-width:2.7}
 .clear-bar .bar-next,#tools button.advance{background:#b64113;color:white;border-color:#9d350c;box-shadow:0 2px 0 #862e0c;font-weight:800}
 .clear-bar .bar-next{padding-inline:clamp(8px,2vw,17px);font-size:clamp(15px,2.5vw,20px)}
 .clear-bar strong{display:inline-block;border:2px solid #bf790d;background:#fff3be;color:#804005;border-radius:9px;padding:.15em .43em;white-space:nowrap}
-body:has(.clear-bar) :is(.sudoku-board,.nono-grid,.cross-board,.nk-board,.link-board,.wordplay-grid,#board,.picture,.roads,.cross-kanji,.chain,.make){
+body:has(.clear-bar) :is(.sudoku-board,.nono-grid,.cross-board,.nk-board,.link-board,.wordplay-grid,#board,.picture,.roads){
  outline:3px solid #df9b14;outline-offset:0;box-shadow:0 0 13px #ecac3680;animation:board-win 1.2s ease-out
 }
 @keyframes board-win{0%,52%{outline-color:#ffbf20;box-shadow:0 0 0 4px #ffd243,0 0 27px 9px #ffc43299}}
 @media(prefers-reduced-motion:reduce){body:has(.clear-bar) .main-content *{animation:none!important}}
-@media(min-width:761px){
- body.is-playing .game-mast.play-mast:has([data-mode], [data-do^=mode]){grid-template-columns:minmax(0,1fr) minmax(289px,36%) auto}
- .play-mast [data-mode],.play-mast [data-do^=mode]{flex:1 0 auto;white-space:nowrap;font-size:clamp(15px,1.9vw,17px)}
+/* Shared portrait layout for the opt-in release. */
+.trial body[data-theme=home] .card-art{--art:min(48%,11dvh,100px)}
+.trial body[data-theme=home] .card-art :is(.card-preview,.kmark),.trial body[data-theme=home] .card-art>svg{
+ width:var(--art);height:auto;aspect-ratio:1;max-width:none;max-height:none;box-sizing:border-box}
+.trial body[data-theme=home] .card-art>svg{transform:scale(1.12)}
+.trial body[data-theme=home] .card-art .preview-sudoku{width:min(54%,12.3dvh,112px)}
+.trial .card-art .kmark{display:grid;place-items:center;padding:0;font-size:min(8vw,8dvh,69px)}
+.trial .game-card .card-arrow{color:black}
+.trial .home-footer-inner{width:100%;max-width:1096px;display:flex;justify-content:space-between}
+.trial .header-reload,.trial .header-home{width:46px;height:46px;border-radius:13px}
+.trial .header-reload svg,.trial .header-home svg{width:26px;height:26px}
+.trial body.is-playing #reload{display:none}
+.trial body.is-playing .app-head{min-height:0;padding:calc(6px + env(safe-area-inset-top)) 14px 6px;grid-template-columns:46px 1fr 46px}
+.trial body.is-playing .app-head .brand{font-size:clamp(21px,3.1vw,29px);color:#253e36}
+.trial body.is-playing .main-content{width:100%;max-width:1080px;padding:10px clamp(10px,2.5vw,25px);gap:9px}
+.trial body.is-playing .game-footer{height:calc(72px + env(safe-area-inset-bottom));padding:5px 12px calc(5px + env(safe-area-inset-bottom))}
+.trial .trial-head{--tap:clamp(38px,5.3vw,48px);position:relative;z-index:4;flex:none;display:grid;gap:7px;width:100%;margin:0}
+.trial .trial-summary,.trial .trial-controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.trial .trial-summary h1{margin:0;color:var(--game-accent);font-size:clamp(18px,3vw,28px);line-height:1.25}
+.trial body .trial-head .achievement{display:block;white-space:nowrap;font-size:clamp(13px,2.1vw,19px);font-weight:700;color:#476055}
+.trial body .trial-head .achievement :is(b,span){font-size:inherit;color:var(--game-accent)}
+.trial .trial-controls{height:calc(2 * var(--tap) + 6px)}
+.trial .trial-controls .difficulty-caption,.trial .cross-theme-current span{display:none}
+.trial .trial-controls .large-mode{margin:0;align-self:center;flex:1;align-items:start;min-width:0}
+.trial .trial-controls .mode-segment{max-width:390px;border-radius:12px}
+.trial .trial-controls .mode-segment button{min-height:calc(var(--tap) + 10px);font-size:clamp(15px,2.4vw,21px);padding:6px 4px;flex:1 0 auto}
+.trial .trial-controls .mode-segment .active{background:var(--game-accent,#256757)}
+.trial .trial-head .levels-panel{width:auto;align-self:center;flex:none}
+.trial body .trial-head .level-choices{display:grid;grid-template-columns:repeat(5,var(--tap));gap:6px}
+.trial body .trial-head .level-choice{width:var(--tap);height:var(--tap);font-size:clamp(17px,2.35vw,22px);border-radius:10px;padding:0}
+.trial .trial-controls .cross-theme-slot{align-self:center;min-height:0}
+.trial .medal{display:none}
+.trial body:has(.clear-bar) .medal{position:absolute;top:calc(100% + 6px);right:1%;display:grid;place-items:center;width:clamp(70px,11.5vw,111px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 23%,#fffad1,#ffe184 58%,#e9a533);border:3px solid #b67a0f;box-shadow:inset 0 0 0 3px #fff3b4,0 3px 7px #78441638;color:#70380c;font-size:clamp(14px,2.2vw,22px);font-weight:900;letter-spacing:-.08em;pointer-events:none;animation:award .48s ease-out both}
+@keyframes award{0%{opacity:0;transform:scale(.5)}68%{opacity:1;transform:scale(1.14)}100%{transform:scale(1)}}
+.trial .clear-bar strong{display:none}
+.trial .clear-bar .art-title{font-size:clamp(17px,2.8vw,24px);margin:0}
+.trial body:has(.clear-bar) :is(.sudoku-board,.nono-grid,.nk-board,.cross-board,.wordplay-grid) button:disabled{opacity:1}
+.trial body:has(.clear-bar) .nono-cell:not(.painted),.trial body:has(.clear-bar) .nk-board .nk-cell{background:white;box-shadow:none}
+.trial body:has(.clear-bar) .nono-grid .nono-cell.picture-pixel{background:var(--picture-color);box-shadow:0 0 0 .4px var(--picture-color)}
+.trial body:has(.clear-bar) .nk-board .nk-cell .nk-letter{color:#111}
+.trial body:has(.clear-bar) .input-dock{visibility:hidden}
+.trial body[data-theme=wordsearch] .wordplay-area .theme-search{--row:clamp(32px,4.5dvh,46px);height:auto;min-height:0;max-height:none;display:grid;grid-template-rows:auto calc(2 * var(--row) + 5px);gap:5px;padding:6px 10px;overflow:hidden}
+.trial body[data-theme=wordsearch] .theme-search .wp-word-grid{grid-auto-rows:var(--row);min-height:0;gap:5px;overflow-y:auto;touch-action:pan-y;align-content:start}
+.trial body[data-theme=wordsearch] .theme-search .wp-word{min-height:0;padding:2px;font-size:clamp(14px,2.3vw,20px)}
+.trial body[data-theme=wordsearch] .wordplay-grid.search{width:min(100cqw,100cqh,780px)}
+.trial body[data-theme=wordsearch] .wordplay-grid.search .wp-cell{font-size:clamp(15px,calc(62cqw / var(--cols)),44px)}
+.trial #rule:empty{display:none}
+.trial body[data-theme=square] #guide{min-height:1.5em;font-size:clamp(14px,2.25vw,19px)}
+@media(max-width:600px){
+ .trial .trial-head{--tap:clamp(32px,8.6vw,42px);gap:4px}
+ .trial .trial-controls .mode-segment{flex-direction:column}
+ .trial .trial-controls .mode-segment button{min-height:var(--tap);padding:2px;font-size:15px}
+ .trial .trial-controls .mode-segment:has(button:nth-child(3)) button{min-height:calc((2 * var(--tap) + 4px)/3);font-size:14px}
+ .trial .trial-controls .mode-segment button+button{border-left:0;border-top:1px solid #ccd5d3}
+ .trial body .trial-head .level-choices{gap:5px}
+ .trial .trial-summary h1{font-size:clamp(15px,4.5vw,20px)}
+ .trial body .trial-head .achievement{font-size:clamp(11px,3.25vw,15px)}
+ .trial .cross-theme-slot{display:flex;flex-direction:column;gap:1px}
+ .trial body.is-playing .main-content{padding:6px 9px;gap:6px}
 }
+@media(prefers-reduced-motion:reduce){.trial .medal{animation:none!important}}
+.trial body[data-theme=home] .preview-cross .preview-cell{font-size:clamp(8px,2.1vw,16px)}
+.trial body[data-theme=home] .preview-nankuro .preview-cell{font-size:clamp(7px,1.7vw,13px)}
+.trial body[data-theme=home] .preview-nankuro .preview-cell small{font-size:clamp(4px,.8vw,7px)}
+.trial body:has(.clear-bar) .cross-keyboard button:disabled{background:#f4f6f6!important;color:#52646c!important;opacity:.45!important;border-color:#ccd6d6!important;box-shadow:none}

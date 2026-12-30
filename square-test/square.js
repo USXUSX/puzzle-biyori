@@ -19,11 +19,6 @@ function ask(title,text,options=[]){
  for(const [name,fn] of [...options,['閉じる',null]]){const b=document.createElement('button');b.textContent=name;if(fn)b.className='primary';b.onclick=()=>{popup.close();fn?.()};popup.append(b)}
  popup.showModal()
 }
-$('#preview').onclick=()=>ask('四角わけ',[
- '数字が一つずつ入るように長方形に分けます。数字はマスの数です。',
- '記号が一つずつ入るように長方形に分けます。矢印は長い辺の向き、□ は正方形です。',
- '数字が一つずつ入るように長方形に分けます。数字は周囲の長さです。'
-][mode]+'\nなぞって囲み、タップで消せます。')
 function goHome(){location.replace('../')}
 $('#home').onclick=goHome
 const group=PlayUI.progress.square
@@ -49,7 +44,7 @@ function openGame(m,l,skip=false){
  $('.level-choices').onclick=e=>{const k=+e.target.closest('button')?.dataset.level;if(k&&k!==lv)openGame(m,k)}
  $('.mode-segment').onclick=e=>{const i=+e.target.closest('button')?.dataset.mode;if(Number.isInteger(i)&&i!==m)openGame(i,group.levels[i]||1)}
  if(!p){$('.stage').innerHTML='<h2>この難易度の問題は作成中です</h2>';controls();return}
- $('#rule').innerHTML=['数字と同じマス数で囲みます',symbol('↕')+' 縦長の長方形　'+symbol('↔')+' 横長の長方形　□ 正方形','周りの長さを数字に合わせます'][m]
+ if(PlayUI.explain('square',m,l))$('#rule').innerHTML=['数字と同じマス数で囲みます',symbol('↕')+' 縦長長方形　'+symbol('↔')+' 横長長方形　□ 正方形','周囲の長さを数字に合わせます'][m]
  $('.stage').innerHTML='<div id="board" aria-label="'+n+'かける'+n+'の盤面"></div>'
  const board=$('#board');board.style.setProperty('--n',n);board.style.setProperty('--unit',100/n+'%')
  board.onpointerdown=down;board.onpointermove=move;board.onpointerup=up;board.onpointercancel=()=>{hand=anchor=null;paint()};board.oncontextmenu=e=>e.preventDefault()
@@ -73,10 +68,10 @@ function symbol(s){
 function paint(){
  $('#board').innerHTML=Array.from({length:n*n},(_,i)=>'<div class="cell '+(p.blocks.includes(i)?'wall':'')+'" style="'+pos(i)+'"></div>').join('')+boxes.map(b=>outline(b,...palette[b.c])).join('')+'<div id="drag"></div>'+p.clues.map(q=>'<div class="clue '+(q===hint?.q?'hlit':'')+'" style="'+pos(q.i)+'"><span>'+(q.v||symbol(q.s))+(q.v&&q.s?'<i>'+symbol(q.s)+'</i>':'')+'</span></div>').join('')
  controls()
- msg('なぞって囲む　タップで消す')
+ msg('')
  if(won()){
  PlayUI.complete('square',mode+':'+lv)
- save();$('.achievement b').textContent=PlayUI.score('square');msg('')
+ save();$('.stock').textContent=0;$('.achievement b').textContent=PlayUI.score('square');msg('')
  const last=lv===4
  footer.innerHTML='<div class="clear-bar"><button class="bar-home" aria-label="ホーム">'+svg('home',32)+'</button><div role="status"><strong>クリア！</strong></div><button class="bar-next">'+(last?'もう一度':'次の問題へ')+'</button></div>'
  $('.bar-home').onclick=goHome
