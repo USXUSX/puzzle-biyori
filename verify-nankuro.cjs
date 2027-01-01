@@ -1,6 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),P=require('./puzzles.js'),dictionary=require('./nankuro-dictionary.json');
 const bank=P.nankuroBank,byLen=Array.from({length:14},(_,n)=>dictionary.filter(w=>w.length===n));
+const seasonal=require('./nankuro-new-year.json');
+const expanded=[...new Set([...dictionary,...seasonal])];
+const seasonalByLen=byLen.map((_,n)=>expanded.filter(w=>w.length===n));
 const seen=new Set();let total=0;
 for(let l=0;l<bank.length;l++){
  for(const p of bank[l]){
@@ -11,7 +14,11 @@ for(let l=0;l<bank.length;l++){
   const actual=[];for(const [dir,dr,dc] of [['よこ',0,1],['たて',1,0]])for(let r=0;r<n;r++)for(let c=0;c<n;c++){if(!p.number[r*n+c]||r-dr>=0&&c-dc>=0&&p.number[(r-dr)*n+c-dc])continue;const cells=[];let a=r,b=c;while(a<n&&b<n&&p.number[a*n+b]){cells.push(a*n+b);a+=dr;b+=dc;}if(cells.length>1)actual.push(dir+':'+cells.join(','));}
   assert.deepEqual(actual.sort(),p.words.map(w=>w.dir+':'+w.cells.join(',')).sort());assert.equal(new Set(p.words.flatMap(w=>w.cells)).size,p.number.filter(Boolean).length);
   const visited=new Set(p.words[0].cells);let prior=0;while(prior!==visited.size){prior=visited.size;for(const w of p.words)if(w.cells.some(i=>visited.has(i)))w.cells.forEach(i=>visited.add(i));}assert.equal(visited.size,p.number.filter(Boolean).length);
-  const slots=p.words.map(w=>{assert(w.clue&&w.clue.trim());const answer=w.cells.map(i=>p.solution[i]).join('');assert(dictionary.includes(answer));const ids=w.cells.map(i=>p.number[i]);return byLen[ids.length].flatMap(c=>{let m={},r={};for(let j=0;j<c.length;j++){const k=ids[j],v=c[j];if(m[k]&&m[k]!==v||r[v]&&r[v]!==k)return [];m[k]=v;r[v]=k;}return [m];});});
+  const marked=p.words.filter(w=>w.newYear);
+  const special=l<2&&bank[l].indexOf(p)>=[28,24][l];
+  assert.equal(marked.length,special?2:0);
+  for(const w of marked)assert(seasonal.includes(w.cells.map(i=>p.solution[i]).join('')));
+  const slots=p.words.map(w=>{assert(w.clue&&w.clue.trim());const answer=w.cells.map(i=>p.solution[i]).join('');assert((special?expanded:dictionary).includes(answer));const ids=w.cells.map(i=>p.number[i]);return (special?seasonalByLen:byLen)[ids.length].flatMap(c=>{let m={},r={};for(let j=0;j<c.length;j++){const k=ids[j],v=c[j];if(m[k]&&m[k]!==v||r[v]&&r[v]!==k)return [];m[k]=v;r[v]=k;}return [m];});});
   // Independently enumerate complete consistent word assignments up to two solutions.
   let found=0,sol;
   function dfs(left,m,used){

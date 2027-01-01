@@ -1579,6 +1579,12 @@ body:has(.clear-bar) :is(.sudoku-board,.nono-grid,.cross-board,.nk-board,.link-b
 .trial body:has(.clear-bar) .nono-cell:not(.painted),.trial body:has(.clear-bar) .nk-board .nk-cell{background:white;box-shadow:none}
 .trial body:has(.clear-bar) .nono-grid .nono-cell.picture-pixel{background:var(--picture-color);box-shadow:0 0 0 .4px var(--picture-color)}
 .trial body:has(.clear-bar) .nk-board .nk-cell .nk-letter{color:#111}
+.trial body:has(.clear-bar) .nk-board .nk-cell.nk-new-year{background:#fff0c2}
+.trial body:has(.clear-bar) .nk-board .nk-cell.nk-new-year .nk-letter{color:#a32917}
+@media (prefers-reduced-motion:no-preference){
+ .nk-new-year .nk-letter{animation:nk-reveal .55s ease-out}
+}
+@keyframes nk-reveal{from{color:#111;opacity:.5}to{opacity:1}}
 .trial body:has(.clear-bar) .input-dock{visibility:hidden}
 .trial body[data-theme=wordsearch] .wordplay-area .theme-search{--row:clamp(32px,4.5dvh,46px);height:auto;min-height:0;max-height:none;display:grid;grid-template-rows:auto calc(2 * var(--row) + 5px);gap:5px;padding:6px 10px;overflow:hidden}
 .trial body[data-theme=wordsearch] .theme-search .wp-word-grid{grid-auto-rows:var(--row);min-height:0;gap:5px;overflow-y:auto;touch-action:pan-y;align-content:start}
