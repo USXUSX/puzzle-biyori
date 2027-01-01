@@ -13,7 +13,7 @@ function countSolutions(words,slots){const used=new Set(),sol=new Map();let coun
  }go(slots);return count;}
 function occurrences(p,w){const found=new Set();for(let y=0;y<p.n;y++)for(let x=0;x<p.n;x++)for(const [dy,dx] of directions){const cells=[];for(let j=0;j<w.length;j++){const r=y+dy*j,c=x+dx*j;if(r<0||r>=p.n||c<0||c>=p.n||p.solution[r*p.n+c]!==w[j])break;cells.push(r*p.n+c);}if(cells.length===w.length)found.add(cells.slice().sort((a,b)=>a-b).join(','));}return found;}
 for(const [k,levels] of Object.entries(bank)){assert.equal(levels.length,5);const seen=new Set();for(let l=0;l<levels.length;l++){
- assert.equal(levels[l].length,l<4?13:10);
+ assert.equal(levels[l].length,(k==='skeleton'?[16,15,13,13,10]:[18,13,13,13,10])[l]);
  for(const p of levels[l]){assert.equal(p.solution.length,p.n*p.rows);const key=p.solution.map(x=>x??'#').join('');assert(!seen.has(key));seen.add(key);assert.equal(new Set(p.words.map(w=>w.answer)).size,p.words.length);
  for(const w of p.words){assert.equal(w.cells.map(i=>p.solution[i]).join(''),w.answer);assert.equal(w.cells.length,w.answer.length);}
  if(k==='skeleton'){const slots=getSlots(p);assert.equal(slots.length,p.words.length);assert(slots.every(c=>p.words.some(w=>same(w.cells,c))));assert.equal(new Set(slots.flat()).size,p.solution.filter(Boolean).length);assert.equal(countSolutions(p.words.map(w=>w.answer),slots),1);}
@@ -21,3 +21,19 @@ for(const [k,levels] of Object.entries(bank)){assert.equal(levels.length,5);cons
  }
  console.log(k,'level',l+1,'verified',levels[l].length);
  }}
+
+const cross=require('./puzzles.js').catalog.cross;
+for(const l of [0,1]){
+ const end=cross.count(l);
+ assert.equal(end,[31,34][l]);
+ for(let i=end-5;i<end;i++){
+  const p=cross.get(i,l),slots=getSlots(p);
+  assert.equal(p.theme,'お正月');
+  assert.equal(slots.length,4);
+  for(const w of p.words){
+   assert(slots.some(c=>same(c,w.cells)));
+   assert.equal(w.cells.map(j=>p.solution[j]).join(''),w.answer);
+   assert(w.clue&&w.alternate&&w.alternate!==w.clue);
+  }
+ }
+}
