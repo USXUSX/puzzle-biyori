@@ -1,6 +1,12 @@
 'use strict';
 const PlayUI=(()=>{
- const flag='puzzle-biyori/square-test',stock=[15,25,35,45];
+ const flag='puzzle-biyori/square-test';
+ // Home uses compact counts. The game pages read the loaded banks directly.
+ const base=[15,25,35,45],extended=[...base,10];
+ function stock(kind,m=0){
+  if(typeof releaseBank!=='undefined'&&releaseBank[kind]?.[m])return releaseBank[kind][m].map(a=>a.length)
+  return m===0&&(kind==='nono'||kind==='square')?extended:base
+ }
  let key='puzzle-biyori/expansion-v1';
  let enabled=false,progress={};
  try{
@@ -24,8 +30,8 @@ const PlayUI=(()=>{
   return lv
  }
  function serial(kind,m,l){return enabled?0:progress[kind]?.done?.[m+':'+l]||0}
- function remaining(kind,m,l){return Math.max(0,(stock[l-1]||0)-serial(kind,m,l))}
- function hasStock(kind,m){return stock.some((_,i)=>i<levelFor(kind,m)&&remaining(kind,m,i+1)>0)}
+ function remaining(kind,m,l){return Math.max(0,(stock(kind,m)[l-1]||0)-serial(kind,m,l))}
+ function hasStock(kind,m){return stock(kind,m).some((_,i)=>i<levelFor(kind,m)&&remaining(kind,m,i+1)>0)}
  function score(kind){return Object.values(progress[kind]?.done||{}).reduce((a,b)=>a+b,0)}
  function complete(kind,id){
   const group=progress[kind]??={};
@@ -54,7 +60,7 @@ const PlayUI=(()=>{
   return l===1&&Object.entries(progress[kind]?.done||{}).reduce((n,[id,c])=>n+(id.startsWith(mode+':')?c:0),0)<10
  }
  // Recheck after foregrounding, when the first viewport size can still be transient.
- {
+ if(typeof document!=='undefined'){
   document.documentElement.classList.add('trial')
   let raf,later,settled;
   function measure(){
