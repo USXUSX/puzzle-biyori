@@ -781,10 +781,11 @@ function nankuroBoard(){
  const {p,s}=game,a=values(),review=!!s.finished,id=nkCode(),locks={...p.given,...s.nkLocked},lockedChars=new Set(Object.values(locks)),used=new Set(a.filter(Boolean));
  const hintWords=game.nkHintCell==null?[]:p.words.filter(w=>w.cells.includes(game.nkHintCell));
  const hintCells=new Set(hintWords.flatMap(w=>w.cells));
+ const festive=s.finished==='solved'?new Set(p.words.filter(w=>w.newYear).flatMap(w=>w.cells)):null;
  const cells=p.number.map((num,i)=>{
   if(!num)return '<span class="nk-block" aria-hidden="true"></span>';
   const fixed=nkFixed(num),v=review?p.solution[i]:num===id&&game.nkPending?game.nkPending:a[i],wrong=(review&&s.finished==='abandoned'||s.nkChecked)&&a[i]&&a[i]!==p.solution[i]&&!fixed;
-  return b('<span class="nk-number">'+num+'</span><span class="nk-letter">'+(v?safe(v):'')+'</span>','cell:'+i,'nk-cell'+(fixed?' given':'')+(!review&&num===id?' same':'')+(!review&&i===game.selected?' picked':'')+(!fixed&&v?' entered':'')+(wrong?' nk-wrong':'')+(hintCells.has(i)?' nk-hint-target':''),'aria-label="番号'+num+' '+(v?safe(v):'空欄')+(fixed?' 固定':'')+'" '+(review?'disabled':''));
+  return b('<span class="nk-number">'+num+'</span><span class="nk-letter">'+(v?safe(v):'')+'</span>','cell:'+i,'nk-cell'+(festive?.has(i)?' nk-new-year':'')+(fixed?' given':'')+(!review&&num===id?' same':'')+(!review&&i===game.selected?' picked':'')+(!fixed&&v?' entered':'')+(wrong?' nk-wrong':'')+(hintCells.has(i)?' nk-hint-target':''),'aria-label="番号'+num+' '+(v?safe(v):'空欄')+(fixed?' 固定':'')+(festive?.has(i)?' お正月の言葉':'')+'" '+(review?'disabled':''));
  }).join('');
  const alphabet=p.kanji?'':gojuon.flat().map(ch=>{
   if(!ch)return '<span class="kana-placeholder" aria-hidden="true"></span>';
