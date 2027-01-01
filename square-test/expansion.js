@@ -14,7 +14,7 @@ const Expansion=(()=>{
  const large=()=>trial||normalLevel('nono')===10&&main().largeNono?.challengeDone>=10
  const allowed=(k,m=0)=>trial||(k==='square'?m===0||PlayUI.levelFor(k,0)>=m+3:
   ['link','nono'].includes(k)&&normalLevel(k)>=5)
- const next=(k,m,l)=>[l,...PlayUI.stock.map((_,i)=>i+1)].find(n=>n<=PlayUI.levelFor(k,m)&&PlayUI.remaining(k,m,n))||l
+ const next=(k,m,l)=>[l,...PlayUI.stock(k,m).map((_,i)=>i+1)].find(n=>n<=PlayUI.levelFor(k,m)&&PlayUI.remaining(k,m,n))||l
  const problem=(k,m,l)=>releaseBank[k][m][l-1]?.[PlayUI.serial(k,m,l)]
  function refreshLocks(k,m){
   if(trial)return ''
@@ -25,7 +25,7 @@ const Expansion=(()=>{
    b.disabled=false;b.classList.remove('locked')
    b.dataset.do='lv'+(i+1);b.dataset.level=i+1
    b.setAttribute('aria-label','難易度'+(i+1))
-   if(PlayUI.stock[i])message='難易度 '+(i+1)+' 開放！'
+   if(PlayUI.stock(k,m)[i])message='難易度 '+(i+1)+' 開放！'
    else b.classList.add('exhausted')
   })
   if(k==='square')document.querySelectorAll('.mode-segment button').forEach((b,i)=>{

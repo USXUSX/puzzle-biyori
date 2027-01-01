@@ -2,7 +2,10 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),vm=require('node:vm')
 const {square,link:[links],nono:[pictures]}=vm.runInNewContext(fs.readFileSync('square-test/release-bank.js','utf8')+';releaseBank')
-for(const a of [...square,links,pictures])assert.deepEqual(Array.from(a,l=>l.length),[15,25,35,45])
+const ui=vm.runInNewContext(fs.readFileSync('play-ui.js','utf8')+';PlayUI')
+for(const [k,m,a] of [...square.map((a,m)=>['square',m,a]),['link',0,links],['nono',0,pictures]]){
+ assert.deepEqual(Array.from(a,l=>l.length),Array.from(ui.stock(k,m)))
+}
 for(const [m,levels] of square.entries())for(const p of levels.flat()){
  const {n,blocks,clues}=p
  const all=Array.from({length:n*n},(_,i)=>i).filter(i=>!blocks.includes(i))
@@ -35,6 +38,15 @@ for(const [m,levels] of square.entries())for(const p of levels.flat()){
 }
 const P=require('./puzzles.js'),countLinks=require('./count-links.cjs')
 for(let l=0;l<7;l++){
+ if(l<2){
+  const c=P.catalog.nono
+  assert.equal(c.count(l),26)
+  for(let i=21;i<26;i++){
+   const p=c.get(i,l)
+   assert.equal(P.nonoCount(p.rows,p.cols),1,p.title)
+   assert.equal(P.picBank.filter(q=>q.width===p.width&&q.solution.join()===p.solution.join()).length,1,p.title)
+  }
+ }
  const c=P.catalog.link
  for(let i=0;i<c.count(l);i++){
   const p=c.get(i,l)
@@ -54,7 +66,7 @@ for(const {paths,via=[],walls=[],bridge,portal=[]} of links.flat()){
   if(a[i]===bridge)assert.equal(a[i]-a[i-1],a[i+1]-a[i])
  }
 }
-assert.equal(new Set(pictures.flat().map(p=>p[1].join())).size,120)
+assert.equal(new Set(pictures.flat().map(p=>p[1].join())).size,130)
 function variants(line){
  const runs=line.match(/([1-4])\1*/g)||[],out=[]
  function place(i,str){
@@ -86,4 +98,4 @@ for(const [name,g] of pictures.flat()){
  assert(new Set(g.join('').replaceAll('0','')).size>=2)
  assert(unique(g),name)
 }
-console.log('Verified 360 square, 120 trick, 120 color and all normal links')
+console.log('Verified 370 square, 120 trick, 130 color and all normal links')
