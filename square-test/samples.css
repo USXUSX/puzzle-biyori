@@ -112,3 +112,11 @@ body:has(.k-board.complete) .k-bank{visibility:hidden}
  @keyframes letter-gold{0%{background:#e2f2eb}50%{transform:scale(1.1);box-shadow:0 0 12px #fdca44}}
 }
 @media(prefers-reduced-motion:reduce){.k-form.fixed.merge button{visibility:hidden}}
+.k-cross .related span{background:#e1f4e9;border-color:#78ad95;color:#124b3b}
+.band-cell i{position:absolute;pointer-events:none;inset:7%;border-radius:18%;z-index:1}
+@media(prefers-reduced-motion:no-preference){
+ .complete .band-cell i{animation:read-band .55s ease-in-out calc(.38s + var(--beat)*.25s) both}
+ @keyframes read-band{0%,100%{opacity:0}45%{opacity:1;box-shadow:0 0 0 3px #c48416;background:#ffcb3d38}}
+}
+.words-finished{font-size:50px}
+.k-form:not(.gate) .k-field svg{inset:auto;width:100%;height:100%;top:0;left:0}
