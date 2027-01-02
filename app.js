@@ -608,9 +608,10 @@ function cellPaint(p,i){
  return palette[Math.min(palette.length-1,Math.floor(row/Math.max(1,(p.height||p.n)/palette.length)))];
 }
 const barProgress=k=>{const q=unlockProgress(k);return `<span class="progress-line"><span style="width:${Math.min(100,q.progress/q.need*100)}%"></span></span>`;};
+function squareStock(){return [0,1,2].flatMap(m=>PlayUI.stock('square',m)).reduce((a,b)=>a+b,0);}
 function squareCard(){
  const ready=PlayUI.enabled||[0,1,2].some(m=>(!m||PlayUI.levelFor('square',0)>=m+3)&&PlayUI.hasStock('square',m));
- const added=PlayUI.score('square')&&PlayUI.stock('square').reduce((a,b)=>a+b,0)>(state.stockSeen.square??120);
+ const added=PlayUI.score('square')&&squareStock()>(state.stockSeen.square??130);
  const notice=ready&&added?'<span class="card-added">追加あり</span>':!ready?'<span class="card-wait">問題待ち</span>':PlayUI.score('square')?'':'<span class="card-new">New!</span>';
  return '<button type="button" class="game-card square-test" data-a="square-test" aria-label="四角わけ"><span class="card-art"><svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" fill="#fffdf5"/><path d="M28 6V94M50 6V94M72 6V94M6 28H94M6 50H94M6 72H94" stroke="#94b8ac"/><path d="M6 6H94V94H6ZM28 6V72M72 6V72M28 50H72M6 72H94" stroke="currentColor" stroke-width="3" fill="none"/><g font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold"><text x="17" y="46">3</text><text x="39" y="24">4</text><text x="83" y="68">3</text><text x="61" y="68">2</text><text x="61" y="90">4</text></g></svg>'+notice+'</span><span class="card-content"><span class="card-label">四角わけ</span><span class="card-foot"><span class="clear-score">クリア <strong>'+PlayUI.score('square')+'</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span></span></button>';
 }
@@ -1060,7 +1061,7 @@ function action(action){
   window.location.replace('square-test/samples.html?v='+APP_VERSION+'#'+arg);return;
  }
  if(view==='home'&&!modal&&name==='square-test'){
-  state.stockSeen.square=PlayUI.stock('square').reduce((a,b)=>a+b,0);persist();
+  state.stockSeen.square=squareStock();persist();
   window.location.assign('square-test/index.html?v='+APP_VERSION);return;
  }
  if(view==='home'&&name==='home-settings'){modal={step:'record-settings'};render();return;}

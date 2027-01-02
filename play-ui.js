@@ -2,10 +2,10 @@
 const PlayUI=(()=>{
  const flag='puzzle-biyori/square-test';
  // Home uses compact counts. The game pages read the loaded banks directly.
- const base=[15,25,35,45],extended=[...base,10];
+ const homeStock={"square":[[35,45,55,65,30],[25,35,35,45],[15,25,35,45]],"link":[[35,45,55,65,20]],"nono":[[22,33,42,52,17]]};
  function stock(kind,m=0){
   if(typeof releaseBank!=='undefined'&&releaseBank[kind]?.[m])return releaseBank[kind][m].map(a=>a.length)
-  return m===0&&(kind==='nono'||kind==='square')?extended:base
+  return homeStock[kind]?.[m]||[]
  }
  let key='puzzle-biyori/expansion-v1';
  let enabled=false,progress={};
