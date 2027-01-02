@@ -148,8 +148,12 @@ function kanjiData(){
 function segment([x,y],[u,v],arrow,start,end){
  const dx=Math.sign(u-x),dy=Math.sign(v-y)
  const a=x+dx*start,b=y+dy*start,c=u-dx*end,d=v-dy*end
- return '<path stroke="#52776b" stroke-width="5" d="M'+a+' '+b+' L'+c+' '+d+'"/>'+
-  (arrow?'<path fill="#52776b" d="M'+c+' '+d+' l'+(-dx*19+dy*11)+' '+(-dy*19-dx*11)+' l'+(-dy*22)+' '+(dx*22)+'Z"/>':'')
+ if(!arrow)return `<path stroke="#52776b" stroke-width="5" d="M${a} ${b} L${c} ${d}"/>`
+ const color='#125947'
+ const length=Math.min(24,Math.hypot(c-a,d-b)*.78)
+ const baseX=c-dx*length,baseY=d-dy*length
+ return `<path stroke="${color}" stroke-width="8" d="M${a} ${b} L${baseX+dx} ${baseY+dy}"/>`+
+  `<path fill="${color}" d="M${c} ${d} L${baseX+dy*17} ${baseY-dx*17} l${-dy*34} ${dx*34}Z"/>`
 }
 function holeBoard(field){
  const cells=new Map(),paths=[]
