@@ -16,4 +16,4 @@ for(const w of bank){
   if(p.legacy){assert(w.index>=6&&!(w.index===6&&p.index<4));modified++;const a=metric(p.legacy.solution,p.width,p.height),b=metric(p.solution,p.width,p.height);assert(b.score<a.score);before+=a.full;after+=b.full;}
  }
 }
-assert.equal(total,91);assert.equal(modified,23);console.log('PASS',total,'tiles,',modified,'revisions + legacy; full lines',before,'->',after);
+assert.equal(total,103);assert.equal(modified,23);console.log('PASS',total,'tiles,',modified,'revisions + legacy; full lines',before,'->',after);

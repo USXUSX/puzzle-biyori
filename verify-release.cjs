@@ -38,10 +38,10 @@ for(const [m,levels] of square.entries())for(const p of levels.flat()){
 }
 const P=require('./puzzles.js'),countLinks=require('./count-links.cjs')
 for(let l=0;l<7;l++){
- if(l<2){
+ if(l<5){
   const c=P.catalog.nono
-  assert.equal(c.count(l),26)
-  for(let i=21;i<26;i++){
+  assert.equal(c.count(l),[34,32,31,32,33][l])
+  for(let i=l<2?21:24;i<c.count(l);i++){
    const p=c.get(i,l)
    assert.equal(P.nonoCount(p.rows,p.cols),1,p.title)
    assert.equal(P.picBank.filter(q=>q.width===p.width&&q.solution.join()===p.solution.join()).length,1,p.title)
@@ -51,7 +51,7 @@ for(let l=0;l<7;l++){
  for(let i=0;i<c.count(l);i++){
   const p=c.get(i,l)
   assert(P.linkSolved(p,p.solution))
-  if(i>=c.count(l)-10)assert.equal(countLinks({n:p.n,paths:p.solution}),1)
+  if(i>=c.count(l)-[20,20,15,15,10,10,10][l])assert.equal(countLinks({n:p.n,paths:p.solution}),1)
  }
 }
 for(const {paths,via=[],walls=[],bridge,portal=[]} of links.flat()){
@@ -66,7 +66,7 @@ for(const {paths,via=[],walls=[],bridge,portal=[]} of links.flat()){
   if(a[i]===bridge)assert.equal(a[i]-a[i-1],a[i+1]-a[i])
  }
 }
-assert.equal(new Set(pictures.flat().map(p=>p[1].join())).size,130)
+assert.equal(new Set(pictures.flat().map(p=>p[1].join())).size,166)
 function variants(line){
  const runs=line.match(/([1-4])\1*/g)||[],out=[]
  function place(i,str){
@@ -98,4 +98,4 @@ for(const [name,g] of pictures.flat()){
  assert(new Set(g.join('').replaceAll('0','')).size>=2)
  assert(unique(g),name)
 }
-console.log('Verified 370 square, 120 trick, 130 color and all normal links')
+console.log('Verified 490 square, 220 trick, 166 color and all normal links')
