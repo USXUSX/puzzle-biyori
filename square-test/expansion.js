@@ -12,10 +12,10 @@ const Expansion=(()=>{
   return level
  }
  const large=()=>trial||normalLevel('nono')===10&&main().largeNono?.challengeDone>=10
- const allowed=(k,m=0)=>trial||(k==='square'?m===0||PlayUI.levelFor(k,0)>=m+3:
+ const allowed=(k,m=0)=>trial||(k==='kanji'?m===0||PlayUI.levelFor(k,0)>=m+2:k==='square'?m===0||PlayUI.levelFor(k,0)>=m+3:
   ['link','nono'].includes(k)&&normalLevel(k)>=5)
  const next=(k,m,l)=>[l,...PlayUI.stock(k,m).map((_,i)=>i+1)].find(n=>n<=PlayUI.levelFor(k,m)&&PlayUI.remaining(k,m,n))||l
- const problem=(k,m,l)=>releaseBank[k][m][l-1]?.[PlayUI.serial(k,m,l)]
+ const problem=(k,m,l)=>(k==='kanji'?kanjiBank:releaseBank[k])[m][l-1]?.[PlayUI.serial(k,m,l)]
  function refreshLocks(k,m){
   if(trial)return ''
   const cap=PlayUI.levelFor(k,m)
@@ -28,7 +28,7 @@ const Expansion=(()=>{
    if(PlayUI.stock(k,m)[i])message='難易度 '+(i+1)+' 開放！'
    else b.classList.add('exhausted')
   })
-  if(k==='square')document.querySelectorAll('.mode-segment button').forEach((b,i)=>{
+  if(k==='square'||k==='kanji')document.querySelectorAll('.mode-segment button').forEach((b,i)=>{
    if(!b.disabled||!allowed(k,i))return
    b.disabled=false;b.dataset.mode=i;b.removeAttribute('title')
    message=b.textContent+' 開放！'
@@ -45,8 +45,8 @@ const Expansion=(()=>{
  function begin(k,m,l){
   if(trial)return
   const id=m+':'+l,group=PlayUI.progress[k],plays=group.plays??={}
-  const kind=k==='square'?k:k==='link'?'link_trick':'nono_color'
-  current={kind,mode:k==='square'?['normal','shape','perimeter'][m]:k==='link'?'trick':'color',l,serial:m*10000+PlayUI.serial(k,m,l),plays,id}
+  const kind=k==='kanji'?'kanji':k==='square'?k:k==='link'?'link_trick':'nono_color'
+  current={kind,mode:k==='kanji'?['fill','build','chain'][m]:k==='square'?['normal','shape','perimeter'][m]:k==='link'?'trick':'color',l,serial:m*10000+PlayUI.serial(k,m,l),plays,id}
   last=0
  }
  function record(result,hintsUsed){

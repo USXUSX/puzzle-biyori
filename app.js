@@ -615,9 +615,10 @@ function squareCard(){
  const notice=ready&&added?'<span class="card-added">追加あり</span>':!ready?'<span class="card-wait">問題待ち</span>':PlayUI.score('square')?'':'<span class="card-new">New!</span>';
  return '<button type="button" class="game-card square-test" data-a="square-test" aria-label="四角わけ"><span class="card-art"><svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" fill="#fffdf5"/><path d="M28 6V94M50 6V94M72 6V94M6 28H94M6 50H94M6 72H94" stroke="#94b8ac"/><path d="M6 6H94V94H6ZM28 6V72M72 6V72M28 50H72M6 72H94" stroke="currentColor" stroke-width="3" fill="none"/><g font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold"><text x="17" y="46">3</text><text x="39" y="24">4</text><text x="83" y="68">3</text><text x="61" y="68">2</text><text x="61" y="90">4</text></g></svg>'+notice+'</span><span class="card-content"><span class="card-label">四角わけ</span><span class="card-foot"><span class="clear-score">クリア <strong>'+PlayUI.score('square')+'</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span></span></button>';
 }
-function kanjiTestCard(){
- if(!PlayUI.enabled)return '';
- return b('<span class="card-art"><span class="kmark">花</span></span><span class="card-content"><span class="card-label">漢字パズル</span><span class="card-foot"><span class="clear-score">クリア <strong>'+PlayUI.score('kanji')+'</strong> 回</span><span class="card-arrow">→</span></span></span>','sample:kanji','game-card kanji-test');
+function kanjiCard(){
+ const ready=PlayUI.enabled||[0,1,2].some(m=>(!m||PlayUI.levelFor('kanji',0)>=m+2)&&PlayUI.hasStock('kanji',m));
+ const notice=!ready?'<span class="card-wait">問題待ち</span>':PlayUI.score('kanji')?'':'<span class="card-new">New!</span>';
+ return b('<span class="card-art"><span class="kmark">花</span>'+notice+'</span><span class="card-content"><span class="card-label">漢字パズル</span><span class="card-foot"><span class="clear-score">クリア <strong>'+PlayUI.score('kanji')+'</strong> 回</span><span class="card-arrow">→</span></span></span>','sample:kanji','game-card kanji-test');
 }
 function overview(){
  return `<section class="cards" aria-label="パズルを選ぶ">${Object.values(catalog).filter(p=>p.id!=='wordsearch').map(p=>{
@@ -630,7 +631,7 @@ function overview(){
  <span class="card-content"><span class="card-label">${p.name}</span>
  <span class="card-foot"><span class="clear-score">クリア <strong>${total}</strong> 回</span><span class="card-arrow" aria-hidden="true">→</span></span>
  </span></button>`;
- }).join('')}${squareCard()}${kanjiTestCard()}</section>`;
+ }).join('')}${squareCard()}${kanjiCard()}</section>`;
 }
 function headerInfo(){
  const k=game.k,l=game.l,levelNow=unlocked(k),cap=levelCap(k),large=!!game.large,crossLarge=!!game.crossLarge,ext=(k==='nono'||k==='cross')&&levelNow===10,modeReady=ext&&(k==='cross'?crossReady():largeReady()),modeDone=ext?(k==='cross'?crossState().challengeDone:largeState().challengeDone):0,states=range(cap).map(i=>({i,locked:i>=levelNow,empty:i<levelNow&&!hasUnanswered(k,i)}));
@@ -1056,7 +1057,7 @@ function randomPlay(){
 function action(action){
  const [name,arg]=action.split(':');
  if(game?.k==='nankuro'&&name!=='hint'){game.nkHintCell=null;if(name==='nk-hint-close'){render();return;}}
- if(!modal&&name==='sample'&&((PlayUI.enabled&&view==='home'&&arg==='kanji')||(view==='play'&&arg===game.k&&['link','nono'].includes(arg)&&unlocked(arg)>=5))){
+ if(!modal&&name==='sample'&&((view==='home'&&arg==='kanji')||(view==='play'&&arg===game.k&&['link','nono'].includes(arg)&&unlocked(arg)>=5))){
   if(game)pause();
   window.location.replace('square-test/samples.html?v='+APP_VERSION+'#'+arg);return;
  }

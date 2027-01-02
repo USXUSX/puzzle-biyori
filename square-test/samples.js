@@ -57,17 +57,17 @@ function start(m,l,reset=false){
  q=!Expansion.trial?Expansion.problem(kind,m,l):isK?null:isL?links[l-1]:pictures[l-1]
  if(q)Expansion.begin(kind,m,l)
  initialHints=hints=isL?(q?.paths.length||1)-1:isK?3+Math.floor((l-1)/2):2+l
- if(isK){
+ if(isK&&(q||Expansion.trial)){
   kanjiData()
   if(!slots[id]?.state?.letters)delete slots[id]
  }
  state=!q?null:isK?{letters:Array(answer.length).fill(''),focus:0,steps:{}}:isL?q.paths.map(()=>[]):Array(q[1].join('').length).fill(0)
- if(isK&&m===1){
+ if(q&&isK&&m===1){
   for(const i of given)state.letters[i]=answer[i]
   state.focus=state.letters.indexOf('')
  }
  if(q&&slots[id])({state,undos,redos,hints,ink,active}=slots[id])
- const tabs=isK?PlayUI.modes(types,m,types.map((_,i)=>'data-do="mode'+i+'"')):
+ const tabs=isK?PlayUI.modes(types,m,types.map((_,i)=>'data-do="mode'+i+'"'+(Expansion.allowed(kind,i)?'':' disabled title="穴埋めを'+(i===1?7:12)+'問クリアで開放"'))):
   isL?PlayUI.modes(['通常','しかけ'],1,['data-do="normal"','data-do="current"']):
   PlayUI.modes(['通常','大作','カラー'],2,['data-do="normal"',Expansion.large()?'data-do="large"':'disabled','data-do="current"'])
  main.innerHTML=PlayUI.mast(title,isK?'ことば':isL?'線をつなぐ':'絵をつくる',base+PlayUI.score(kind),tabs,count,l,count,kind,m)+
@@ -85,8 +85,9 @@ function actions(){
  if(won){
   const note=Expansion.refreshLocks(kind,mode)
   const last=Expansion.trial&&level===count
+  const out=isK&&!Expansion.trial&&![0,1,2].some(i=>Expansion.allowed(kind,i)&&PlayUI.hasStock(kind,i))
   const name=!isK&&!isL?'<span class="art-title">'+q[0]+'</span>':''
-  footer.innerHTML='<div class="clear-bar">'+'<button class="bar-home" data-do="home" aria-label="ホーム">'+svg('home',32)+'</button>'+'<div role="status"><strong>クリア！</strong>'+name+(note?'<small>'+note+'</small>':'')+'</div>'+button(last?'もう一度':'次の問題へ',last?'again':'next','bar-next')+'</div>'
+  footer.innerHTML='<div class="clear-bar">'+'<button class="bar-home" data-do="home" aria-label="ホーム">'+svg('home',32)+'</button>'+'<div role="status"><strong>クリア！</strong>'+name+(note?'<small>'+note+'</small>':'')+'</div>'+button(out?'ホームへ':last?'もう一度':'次の問題へ',out?'home':last?'again':'next','bar-next')+'</div>'
   return
  }
  footer.innerHTML='<div class="bottom-actions">'+['home','undo','redo','hint','reset'].map((k,i)=>'<button class="icon-btn" data-do="'+k+'" aria-label="'+['ホーム','戻す','進む','ヒント','やり直す'][i]+'" '+([false,won||!undos.length,won||!redos.length,won||!hints,false][i]?'disabled':'')+'>'+svg(k)+(i===3?'<span class="count-badge">'+hints+'</span>':'')+'</button>').join('')+'</div>'
@@ -113,11 +114,15 @@ document.addEventListener('click',e=>{
  if(key==='home')return goHome()
  if(key==='normal'||key==='large')return location.replace('../#'+(key==='large'?'large':kind))
  if(key==='again')return start(mode,level,true)
- if(key==='next')return start(mode,Expansion.trial?level+1:Expansion.next(kind,mode,level))
+ if(key==='next'){
+  const m=isK&&!Expansion.trial&&!PlayUI.hasStock(kind,mode)?
+   [0,1,2].find(i=>Expansion.allowed(kind,i)&&PlayUI.hasStock(kind,i))??mode:mode
+  return start(m,Expansion.trial?level+1:Expansion.next(kind,m,m===mode?level:group.levels?.[m]||1))
+ }
  if(key.startsWith('lv')){if(level!==+key.slice(2))start(mode,+key.slice(2));return}
  if(key.startsWith('mode')){
   const m=+key.slice(4)
-  if(m!==mode)start(m,group.levels[m]||1)
+  if(m!==mode)start(m,Expansion.trial?group.levels[m]||1:Expansion.next(kind,m,group.levels[m]||1))
   return
  }
  if(key==='reset')return ask('やり直しますか？','この問題を最初から始めます。',[['最初から',()=>start(mode,level,true)]])
@@ -132,10 +137,10 @@ document.addEventListener('click',e=>{
 // The shared bank is reusable for components. Whole letters can be moved or swapped.
 function kanjiData(){
  const i=level-1
- q=[holes,builds,routes][mode][i]
+ if(Expansion.trial)q=kanjiBank[mode][i][0]
  answer=mode===0?q.keys:mode===1?q.map(t=>t[1]).join(''):q.open.map(j=>q.nodes[j]).join('')
  const extras=['日石山土','口木月水','花石青田','土言木月','言中日山'][i]
- bank=mode===0&&level===4?[...q.bank]:mixed(mode===0?q.bank:answer+extras,level*17+mode)
+ bank=mode===0&&level===4&&q===holes[3]?[...q.bank]:mixed(mode===0?q.bank:answer+extras,level*17+mode)
  let offset=0
  given=new Set()
  partsList=mode===1?q.map(([char,parts,shape,meaning,reading,preset=[]])=>{
@@ -148,7 +153,7 @@ function kanjiData(){
 function segment([x,y],[u,v],arrow,start,end){
  const dx=Math.sign(u-x),dy=Math.sign(v-y)
  const a=x+dx*start,b=y+dy*start,c=u-dx*end,d=v-dy*end
- if(!arrow)return `<path stroke="#52776b" stroke-width="5" d="M${a} ${b} L${c} ${d}"/>`
+ if(!arrow)return `<path stroke="#52776b" stroke-width="8" d="M${a} ${b} L${c} ${d}"/>`
  const color='#125947'
  const length=Math.min(24,Math.hypot(c-a,d-b)*.78)
  const baseX=c-dx*length,baseY=d-dy*length
@@ -157,27 +162,40 @@ function segment([x,y],[u,v],arrow,start,end){
 }
 function holeBoard(field){
  const cells=new Map(),paths=[]
+ const related=new Set(),beats=new Map()
+ const complete=state.letters.join('')===answer
+ let beat=0
  let w=0,h=0
  const point=(x,y)=>[x*140+70,y*140+70]
  for(const [x,y,s,v] of q.bands){
   let prev
+  const activeBand=!complete&&s.includes(String(state.focus))
   ;[...s].forEach((c,i)=>{
    const col=x+(v?0:i),row=y+(v?i:0),id=col+','+row
    w=Math.max(w,col+1);h=Math.max(h,row+1)
    const pos=point(col,row),input=/\d/.test(c)
    if(prev)paths.push(segment(prev.pos,pos,input||prev.input,prev.input?62:47,input?64:49))
+   if(activeBand)related.add(id)
+   if(complete){
+    if(!beats.has(id))beats.set(id,[])
+    beats.get(id).push(beat)
+   }
    cells.set(id,{col,row,c})
    prev={pos,input}
   })
+  beat++
  }
  const tiles=[...cells.values()].map(({col,row,c})=>
-  '<div class="band-cell" style="grid-area:'+(row+1)+' / '+(col+1)+'">'+
+  '<div class="band-cell'+(related.has(col+','+row)?' related':'')+'" style="grid-area:'+(row+1)+' / '+(col+1)+'">'+
+  (beats.get(col+','+row)||[]).map(n=>'<i aria-hidden="true" style="--beat:'+n+'"></i>').join('')+
   (/\d/.test(c)?field(+c):'<span>'+c+'</span>')+'</div>').join('')
  return '<div class="k-cross" style="--w:'+w+';--h:'+h+'"><svg aria-hidden="true" viewBox="0 0 '+w*140+' '+h*140+'">'+paths.join('')+'</svg>'+tiles+'</div>'
 }
 function routeBoard(field,correct){
- const width=Math.max(...q.xy.map(v=>v[0]))*150+112,height=Math.max(...q.xy.map(v=>v[1]))*150+112
- const pos=j=>q.xy[j].map(v=>v*150+56)
+ // Leave a gutter between perpendicular word cards at a shared letter.
+ const pitch=correct?172:150,pad=correct?37:56
+ const width=Math.max(...q.xy.map(v=>v[0]))*pitch+pad*2,height=Math.max(...q.xy.map(v=>v[1]))*pitch+pad*2
+ const pos=j=>q.xy[j].map(v=>v*pitch+pad)
  const joints=new Set(q.words.flat().filter(j=>q.words.filter(w=>w.includes(j)).length>1))
  const middle=new Set(q.words.flatMap(w=>w.slice(1,-1)))
  const edge=j=>middle.has(j)?39:52
@@ -189,7 +207,9 @@ function routeBoard(field,correct){
   const [x,y]=pos(j),i=q.open.indexOf(j)
   return '<div class="k-node'+(joints.has(j)?' joint':middle.has(j)?' middle':'')+'" style="left:'+100*x/width+'%;top:'+100*y/height+'%">'+(i<0?'<span>'+c+'</span>':field(i))+'</div>'
  }).join('')
- return '<div class="k-route" style="--w:'+width+';--h:'+height+'"><svg class="'+(correct?'words-finished':'')+'" viewBox="0 0 '+width+' '+height+'">'+
+ const layoutWidth=width-2*pad,layoutHeight=height-2*pad
+ const originalW=layoutWidth/pitch*150+112,originalH=layoutHeight/pitch*150+112
+ return '<div class="k-route" style="--w:'+originalW+';--h:'+originalH+'"><svg class="'+(correct?'words-finished':'')+'" viewBox="0 0 '+width+' '+height+'">'+
   (correct?completedWords(pos,joints):edges)+'</svg>'+(correct?'':nodes)+'</div>'
 }
 function completedWords(pos,joints){
@@ -204,10 +224,10 @@ function completedWords(pos,joints){
   const longest=points.slice(1).reduce((best,p,i)=>Math.abs(p[axis]-points[i][axis])>best.len?{len:Math.abs(p[axis]-points[i][axis]),p}:best,{len:0})
   const cross=longest.p[1-axis]
   const center=(points[0][axis]+points.at(-1)[axis])/2
-  const step=word.length===2?50:Math.min(88,(Math.abs(points.at(-1)[axis]-points[0][axis])-100)/(word.length-1))
-  const length=step*(word.length-1)+52
+  const step=52
+  const length=step*(word.length-1)+56
   const [cx,cy]=vertical?[cross,center]:[center,cross]
-  const w=vertical?52:length,h=vertical?length:52
+  const w=vertical?56:length,h=vertical?length:56
   for(const j of [word[0],word.at(-1)]){
    if(!joints.has(j))continue
    const [a,b]=pos(j)
@@ -247,7 +267,7 @@ function kanji(newly=-1,placed=-1){
   const set=mode===1&&partsList.find(item=>item.indices.includes(i))
   const fixed=set&&(given.has(i)||settled(set.indices))
   const bad=(set?set.indices.every(j=>letters[j]):full)&&letters[i]!==answer[i]
-  const glyph=set&&letters[i]?'<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><text x="50" y="51" dominant-baseline="central" text-anchor="middle" font-size="91" fill="currentColor">'+letters[i]+'</text></svg>':letters[i]
+  const glyph=set&&letters[i]?'<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"><text x="50" y="51" dominant-baseline="central" text-anchor="middle" font-size="91" fill="currentColor">'+letters[i]+'</text></svg>':letters[i]
   return '<button class="k-field'+(given.has(i)?' given':'')+(bad?' bad':'')+(!fixed&&!correct&&focus===i?' current':'')+(placed===i?' placed':'')+'" style="--i:'+i+'" data-do="slot'+i+'" aria-pressed="'+(focus===i)+'" aria-label="入力欄'+(i+1)+' '+(letters[i]||'空欄')+(bad?' 誤り':'')+'" '+(fixed?'disabled':'')+'>'+glyph+'</button>'
  }
  let content=''
@@ -273,7 +293,10 @@ function kanji(newly=-1,placed=-1){
   }
  }
  if(correct)finish()
- else if(full&&mode!==1)message('赤い文字を見直しましょう','alert')
+ else {
+  if(!Expansion.trial)save()
+  if(full&&mode!==1)message('赤い文字を見直しましょう','alert')
+ }
 }
 function selectField(i){
  if(given.has(i))return
@@ -292,6 +315,7 @@ function selectField(i){
 function choose(c){
  const {letters,focus}=state
  if(given.has(focus)||!bank.includes(c)||mode!==1&&letters.includes(c))return
+ Expansion.record('playing',initialHints-hints)
  remember();letters[focus]=c;state.swapping=false
  if(mode===1)return buildStep(focus)
  const order=range(letters.length).map(i=>(focus+1+i)%letters.length)
@@ -304,7 +328,9 @@ function kanjiHint(){
  if(letters[j]===answer[j])j=letters.findIndex((c,i)=>c!==answer[i])
  if(j<0)return
  state.focus=j;state.swapping=false
- const step=state.steps[j]||0
+ const group=mode===1&&partsList.find(t=>t.indices.includes(j))
+ const readShown=group&&group.indices.some(i=>state.steps[i])
+ const step=state.steps[j]||(readShown?1:0)
  if(!step){
   state.steps[j]=1;kanji()
   const clue=mode===0?q.tips[j]:mode===2?q.clues[j]:'読みは「'+partsList.find(t=>t.indices.includes(j)).reading+'」です'
@@ -483,6 +509,11 @@ function lineHint(){
 }
 if(!Expansion.allowed(kind))location.replace('../')
 else{
- const m=group.mode||0,l=group.levels?.[m]||1
+ let m=group.mode||0
+ if(!Expansion.allowed(kind,m))m=0
+ if(isK&&!Expansion.trial&&!PlayUI.hasStock(kind,m)){
+  m=[0,1,2].find(i=>Expansion.allowed(kind,i)&&PlayUI.hasStock(kind,i))??m
+ }
+ const l=group.levels?.[m]||1
  start(m,Expansion.trial?l:Expansion.next(kind,m,l))
 }

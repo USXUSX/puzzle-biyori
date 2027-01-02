@@ -4,6 +4,7 @@ const PlayUI=(()=>{
  // Home uses compact counts. The game pages read the loaded banks directly.
  const homeStock={"square":[[35,45,55,65,30],[25,35,35,45],[15,25,35,45]],"link":[[35,45,55,65,20]],"nono":[[22,33,42,52,17]]};
  function stock(kind,m=0){
+  if(kind==='kanji')return [5,5,5,5,5]
   if(typeof releaseBank!=='undefined'&&releaseBank[kind]?.[m])return releaseBank[kind][m].map(a=>a.length)
   return homeStock[kind]?.[m]||[]
  }
@@ -25,6 +26,7 @@ const PlayUI=(()=>{
  function levelFor(kind,m){
   if(enabled)return 10
   const n=modeScore(kind,m)
+  if(kind==='kanji')return 1+[3,7,12,17].filter(t=>n>=t).length
   let lv=1
   while(lv<10&&n>=lv*(lv+1)*5)lv++
   return lv
